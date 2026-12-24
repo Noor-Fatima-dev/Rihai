@@ -17,7 +17,7 @@
 //   1 year (6 months for a woman), or 2 years (1 year for a woman) for an
 //   offence punishable with death, unless an exception applies.
 
-import { lookupSection } from "./offences.ts";
+import { expandSections, lookupSection } from "./offences.ts";
 import type {
   Assessment,
   BailCategory,
@@ -109,16 +109,23 @@ export function assessCase(facts: CaseFacts, asOf: string): Assessment {
       text: "The person is not in custody, so post-arrest bail does not apply.",
     });
   }
+  if (facts.bailStatus === "released") {
+    return notApplicable({
+      code: "RELEASED",
+      text: "The person has been released on bail.",
+    });
+  }
   if (facts.trialConcluded === null) missing.add("trialConcluded");
+  if (facts.bailStatus === null) missing.add("bailStatus");
   if (facts.inCustody === null) missing.add("inCustody");
 
   // --- Offences ---
   const known: OffenceInfo[] = [];
   const unknownSections: string[] = [];
-  for (const raw of facts.sections) {
-    const found = lookupSection(raw);
+  for (const piece of facts.sections.flatMap(expandSections)) {
+    const found = lookupSection(piece);
     if (found.kind === "offence") known.push(found.offence);
-    else if (found.kind === "unknown") unknownSections.push(raw);
+    else if (found.kind === "unknown") unknownSections.push(piece);
   }
   if (facts.sections.length === 0) missing.add("sections");
   if (unknownSections.length > 0) {
@@ -195,7 +202,17 @@ export function assessCase(facts: CaseFacts, asOf: string): Assessment {
   // --- Category ---
   let category: BailCategory;
 
-  if (allBailable === true) {
+  if (facts.bailStatus === "granted_surety_unpaid") {
+    category = "BAIL_GRANTED_SURETY_UNPAID";
+    reasons.push({
+      code: "SURETY_UNPAID",
+      text: "A court has already granted bail, but the surety bond has not been arranged, so the person is still in custody.",
+    });
+    lawyerChecks.push({
+      code: "CHECK_SURETY",
+      text: "Help arrange the surety, or consider asking for the bail amount to be reduced (CrPC s.498).",
+    });
+  } else if (allBailable === true) {
     category = "BAILABLE";
     reasons.push({
       code: "ALL_BAILABLE",
@@ -256,7 +273,12 @@ export function assessCase(facts: CaseFacts, asOf: string): Assessment {
     missing.add("sections");
   }
 
-  if (statutoryExceeded === true && facts.delayCausedByAccused === true && category !== "BAILABLE") {
+  if (
+    statutoryExceeded === true &&
+    facts.delayCausedByAccused === true &&
+    category !== "BAILABLE" &&
+    category !== "BAIL_GRANTED_SURETY_UNPAID"
+  ) {
     reasons.push({
       code: "DELAY_BY_ACCUSED",
       text: "Custody is past the statutory period, but the delay is recorded as caused by the accused, so the statutory ground was not used.",
@@ -306,6 +328,7 @@ function notApplicable(reason: Reason): Assessment {
 // ---------- priority ----------
 
 const CATEGORY_POINTS: Record<BailCategory, number> = {
+  BAIL_GRANTED_SURETY_UNPAID: 60, // bail granted, held only for lack of money
   BAILABLE: 50, // held although bail is a right
   STATUTORY_DELAY: 40,
   NON_BAILABLE_ORDINARY: 20,

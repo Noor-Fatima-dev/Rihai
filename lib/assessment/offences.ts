@@ -30,17 +30,60 @@ const JOINT_LIABILITY_SECTIONS = new Set(["PPC 34", "PPC 149"]);
 
 const BY_SECTION = new Map(CATALOGUE.map((o) => [o.section, o]));
 
+/** Urdu (۰-۹) and Arabic (٠-٩) digits to ASCII. */
+function toAsciiDigits(s: string): string {
+  return s
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+}
+
 /**
- * Normalise "302 PPC", "ppc-302", "S. 302 P.P.C." to "PPC 302".
- * Returns null if the act is not named: we do not assume it is the PPC.
+ * Uppercase, drop dots, and write the Penal Code as "PPC" whether it was
+ * written "P.P.C.", "ت پ" / "ت.پ" or "تعزیرات پاکستان".
+ */
+function clean(raw: string): string {
+  return toAsciiDigits(raw)
+    .replace(/تعزیرات\s*پاکستان|ت\s*\.?\s*پ/g, " PPC ")
+    .toUpperCase()
+    .replace(/\./g, "")
+    .replace(/\bP ?P ?C\b/g, "PPC")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Other laws that can appear next to the PPC in one string. If one does,
+ * we cannot tell which numbers belong to which law, so we don't split it.
+ */
+const OTHER_ACTS = /\b(CNSA|ATA|CRPC|MPO|PECA|ARMS|ORDINANCE|ACT)\b/;
+
+const SECTION_NUMBER = /\b\d{1,3}(?:-?[A-Z])?\b/g;
+
+/**
+ * Split one written entry into PPC sections:
+ * "302/324/34 ت پ" -> ["PPC 302", "PPC 324", "PPC 34"]; "489F PPC" -> ["PPC 489-F"].
+ * If the PPC is not named, or another law is mixed in, the entry is returned
+ * unchanged so it is reported as unknown. We never assume it is the PPC.
+ */
+export function expandSections(raw: string): string[] {
+  const trimmed = raw.trim();
+  if (!trimmed) return [];
+  const s = clean(trimmed);
+  if (!/\bPPC\b/.test(s) || OTHER_ACTS.test(s)) return [trimmed];
+  const numbers = s.replace(/\bPPC\b/g, " ").match(SECTION_NUMBER);
+  if (!numbers) return [trimmed];
+  // "489F" and "489-F" both become "489-F".
+  const sections = numbers.map((n) => `PPC ${n.replace(/^(\d+)-?([A-Z])$/, "$1-$2")}`);
+  return [...new Set(sections)];
+}
+
+/**
+ * Normalise a single section: "302 PPC", "ppc-302", "S. 302 P.P.C." -> "PPC 302".
+ * Returns null if the act is not named or the entry holds several sections.
  */
 export function normaliseSection(raw: string): string | null {
-  const s = raw.toUpperCase().replace(/\./g, "").replace(/\s+/g, " ").trim();
-  if (!/\bPPC\b/.test(s)) return null;
-  const num = s.replace(/\bPPC\b/, " ").match(/\b(\d{1,3}(?:-?[A-Z])?)\b/);
-  if (!num) return null;
-  // "489F" and "489-F" both become "489-F".
-  return `PPC ${num[1].replace(/^(\d+)-?([A-Z])$/, "$1-$2")}`;
+  const list = expandSections(raw);
+  return list.length === 1 && list[0].startsWith("PPC ") ? list[0] : null;
 }
 
 export type SectionLookup =

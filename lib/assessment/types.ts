@@ -18,6 +18,8 @@ export interface OffenceInfo {
 
 export type Sex = "male" | "female";
 
+export type BailStatus = "none" | "granted_surety_unpaid" | "released";
+
 export interface CaseFacts {
   /** Sections as written in the FIR, e.g. ["PPC 302", "PPC 34"]. */
   sections: string[];
@@ -39,9 +41,13 @@ export interface CaseFacts {
    * Relevant to the statutory-delay ground. Usually only a lawyer can tell.
    */
   delayCausedByAccused: boolean | null;
+  /** "granted_surety_unpaid": a court granted bail but the surety bond is not arranged. */
+  bailStatus: BailStatus | null;
 }
 
 export type BailCategory =
+  /** Bail already granted; still held only because the surety is not arranged. */
+  | "BAIL_GRANTED_SURETY_UNPAID"
   /** All offences bailable: bail is a right (CrPC s.496). */
   | "BAILABLE"
   /** Detention exceeds the statutory limit (CrPC s.497(1), third proviso). */

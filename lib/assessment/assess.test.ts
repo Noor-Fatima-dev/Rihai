@@ -1,7 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { assessCase, rankCases, priorityLevel } from "./assess.ts";
-import { normaliseSection, lookupSection } from "./offences.ts";
+import { normaliseSection, lookupSection, expandSections } from "./offences.ts";
 import type { CaseFacts } from "./types.ts";
 
 const AS_OF = "2026-12-24";
@@ -18,6 +18,7 @@ function facts(overrides: Partial<CaseFacts> = {}): CaseFacts {
     sickOrInfirm: false,
     hasLawyer: true,
     delayCausedByAccused: false,
+    bailStatus: "none",
     ...overrides,
   };
 }
@@ -34,6 +35,20 @@ describe("section normalisation", () => {
   test("does not assume the act when it is not named", () => {
     assert.equal(normaliseSection("302"), null);
     assert.equal(lookupSection("302").kind, "unknown");
+  });
+
+  test("splits slash lists and reads Urdu notation and digits", () => {
+    assert.deepEqual(expandSections("302/324/34 PPC"), ["PPC 302", "PPC 324", "PPC 34"]);
+    assert.deepEqual(expandSections("302/34 ت پ"), ["PPC 302", "PPC 34"]);
+    assert.deepEqual(expandSections("۳۰۲/۳۴ ت.پ"), ["PPC 302", "PPC 34"]);
+    assert.deepEqual(expandSections("دفعہ 379 تعزیرات پاکستان"), ["PPC 379"]);
+    assert.deepEqual(expandSections("P. P. C. 380"), ["PPC 380"]);
+  });
+
+  test("does not split when the act is missing or another law is mixed in", () => {
+    assert.deepEqual(expandSections("302/34"), ["302/34"]);
+    assert.deepEqual(expandSections("9(c) CNSA 302 PPC"), ["9(c) CNSA 302 PPC"]);
+    assert.deepEqual(expandSections("   "), []);
   });
 
   test("joint-liability sections are recognised, not unknown", () => {
@@ -104,6 +119,27 @@ describe("bail category", () => {
     const a = assessCase(facts({ sections: [] }), AS_OF);
     assert.equal(a.category, "NEEDS_INFORMATION");
     assert.ok(a.missing.includes("sections"));
+  });
+
+  test("a slash list in one entry is assessed section by section", () => {
+    const a = assessCase(facts({ sections: ["147/379 PPC"] }), AS_OF);
+    assert.equal(a.category, "NON_BAILABLE_ORDINARY");
+    const b = assessCase(facts({ sections: ["302/34 ت پ"] }), AS_OF);
+    assert.equal(b.category, "PROHIBITORY");
+  });
+
+  test("bail granted but surety unpaid comes first", () => {
+    const a = assessCase(facts({ sections: ["PPC 302"], bailStatus: "granted_surety_unpaid" }), AS_OF);
+    assert.equal(a.category, "BAIL_GRANTED_SURETY_UNPAID");
+    assert.ok(a.lawyerChecks.some((c) => c.code === "CHECK_SURETY"));
+  });
+
+  test("released -> NOT_APPLICABLE", () => {
+    assert.equal(assessCase(facts({ bailStatus: "released" }), AS_OF).category, "NOT_APPLICABLE");
+  });
+
+  test("unknown bail status is reported as missing", () => {
+    assert.ok(assessCase(facts({ bailStatus: null }), AS_OF).missing.includes("bailStatus"));
   });
 
   test("every result flags unreviewed offence data", () => {
