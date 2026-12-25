@@ -1,17 +1,17 @@
-import Link from "next/link";
+import { Card, Page } from "@/app/components/ui";
 import LoginForm from "./LoginForm";
 
 export default function LoginPage() {
   return (
-    <main className="mx-auto w-full max-w-sm px-4 py-16">
-      <Link href="/" className="text-sm text-slate-500">
-        ← Back
-      </Link>
-      <h1 className="mt-2 mb-6 text-2xl font-semibold">Lawyer sign in</h1>
-      <LoginForm />
-      <p className="mt-4 text-sm text-slate-500">
-        Lawyer accounts are created by the Rihai team.
-      </p>
-    </main>
+    <Page>
+      <div className="mx-auto max-w-sm">
+        <h1 className="text-2xl font-bold">Lawyer sign in</h1>
+        <p className="mt-1 mb-5 text-muted">See cases ranked by urgency and take one up.</p>
+        <Card>
+          <LoginForm />
+        </Card>
+        <p className="mt-4 text-sm text-muted">Lawyer accounts are created by the Rihai team.</p>
+      </div>
+    </Page>
   );
 }

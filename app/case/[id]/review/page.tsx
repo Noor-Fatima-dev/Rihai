@@ -1,22 +1,20 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import type { ExtractedFir } from "@/lib/extraction.ts";
+import { Page, Steps } from "@/app/components/ui";
 import ReviewClient from "./ReviewClient";
 
 export default function ReviewPage({ params }: PageProps<"/case/[id]/review">) {
   return (
-    <main className="mx-auto w-full max-w-xl px-4 py-10">
-      <Link href="/" className="text-sm text-slate-500">
-        ← Home
-      </Link>
-      <h1 className="mt-2 text-2xl font-semibold">Check what we read</h1>
-      <Suspense fallback={<p className="mt-6 text-slate-500">Loading…</p>}>
+    <Page>
+      <Steps current="Check" />
+      <h1 className="text-2xl font-bold">Check what we read</h1>
+      <Suspense fallback={<p className="mt-6 text-muted">Loading…</p>}>
         <Review params={params} />
       </Suspense>
-    </main>
+    </Page>
   );
 }
 

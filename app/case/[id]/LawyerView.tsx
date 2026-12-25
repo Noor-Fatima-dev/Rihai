@@ -1,0 +1,202 @@
+import type { Assessment } from "@/lib/assessment/index.ts";
+import {
+  ACTIVITY_LABEL,
+  CATEGORY_LABEL,
+  SOURCE_LABEL,
+  STATUS_LABEL,
+  type CaseRow,
+  type ContactRow,
+  type MessageRow,
+} from "@/lib/cases.ts";
+import { Badge, Card, LinkButton, Notice, Page } from "@/app/components/ui";
+import { PriorityBadge } from "@/app/components/AssessmentView";
+import ContactCard from "@/app/components/ContactCard";
+import MessageThread from "@/app/components/MessageThread";
+import LawyerActions from "./LawyerActions";
+
+interface Props {
+  row: CaseRow;
+  assessment: Assessment;
+  files: { id: string; kind: string; isPdf: boolean; url: string | null }[];
+  activity: { id: number; user_id: string | null; action: string; created_at: string }[];
+  lawyerId: string;
+  lawyerHasPhone: boolean;
+  contact: ContactRow | null;
+  messages: MessageRow[];
+}
+
+const yn = (v: boolean | null) => (v === null ? null : v ? "Yes" : "No");
+const BAIL: Record<string, string> = {
+  none: "No bail granted",
+  granted_surety_unpaid: "Granted, surety not arranged",
+  released: "Released on bail",
+};
+
+export default function LawyerView({ row, assessment, files, activity, lawyerId, lawyerHasPhone, contact, messages }: Props) {
+  const facts: [label: string, key: string, value: string | null][] = [
+    ["Police station", "police_station", row.police_station],
+    ["Sections", "sections", row.sections.length ? row.sections.join(", ") : null],
+    ["Arrest date", "arrest_date", row.arrest_date],
+    ["In custody", "in_custody", yn(row.in_custody)],
+    ["Bail", "bail_status", row.bail_status ? BAIL[row.bail_status] : null],
+    ["Trial ended", "trial_concluded", yn(row.trial_concluded)],
+    ["Sex", "sex", row.sex ? (row.sex === "male" ? "Male" : "Female") : null],
+    ["Age", "age", row.age === null ? null : String(row.age)],
+    ["Sick or infirm", "sick_or_infirm", yn(row.sick_or_infirm)],
+    ["Has a lawyer", "has_lawyer", yn(row.has_lawyer)],
+    ["Delay caused by accused", "delay_caused_by_accused", yn(row.delay_caused_by_accused)],
+  ];
+  const fir = files.find((f) => f.kind === "fir");
+  const mine = row.assigned_lawyer === lawyerId;
+
+  return (
+    <Page wide>
+      <LinkButton href="/lawyer" variant="ghost" className="!px-0">
+        ← All cases
+      </LinkButton>
+
+      <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold" dir="auto">{row.person_name}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <PriorityBadge assessment={assessment} />
+            <Badge tone="blue">{STATUS_LABEL[row.status] ?? row.status}</Badge>
+            <span className="text-sm text-muted">{CATEGORY_LABEL[assessment.category]}</span>
+          </div>
+        </div>
+        <LawyerActions
+          caseId={row.id}
+          lawyerId={lawyerId}
+          unassigned={row.assigned_lawyer === null}
+          mine={mine}
+          status={row.status}
+          hasPhone={lawyerHasPhone}
+        />
+      </div>
+
+      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+        <Card>
+          <h2 className="font-semibold">FIR</h2>
+          {fir?.url ? (
+            fir.isPdf ? (
+              <a href={fir.url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-brand underline">
+                Open the FIR (PDF)
+              </a>
+            ) : (
+              <a href={fir.url} target="_blank" rel="noreferrer">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={fir.url} alt="The uploaded FIR" className="mt-3 max-h-[32rem] w-full rounded-lg border border-line object-contain" />
+              </a>
+            )
+          ) : (
+            <p className="mt-2 text-sm text-muted">No FIR was uploaded.</p>
+          )}
+          <p className="mt-2 text-xs text-muted">Link expires after 10 minutes. Reload to refresh.</p>
+        </Card>
+
+        <Card>
+          <h2 className="font-semibold">Facts and where they came from</h2>
+          <table className="mt-3 w-full text-sm">
+            <tbody>
+              {facts.map(([label, key, value]) => (
+                <tr key={key} className="border-b border-line last:border-0">
+                  <td className="py-2 pr-3 text-muted">{label}</td>
+                  <td className="py-2" dir="auto">
+                    {value ?? <span className="text-stone-400">Unknown</span>}
+                  </td>
+                  <td className="py-2 text-right">
+                    {value !== null && row.fact_sources[key] && (
+                      <Badge tone={row.fact_sources[key] === "fir" ? "green" : "blue"}>
+                        {SOURCE_LABEL[row.fact_sources[key]] ?? row.fact_sources[key]}
+                      </Badge>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-2 text-xs text-muted">
+            &quot;FIR&quot; means read from the FIR by AI and confirmed by the family. Check it against the document.
+          </p>
+        </Card>
+      </div>
+
+      {mine ? (
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          {contact ? <ContactCard contact={contact} /> : <Notice tone="amber">No contact details were saved for this case.</Notice>}
+          <MessageThread caseId={row.id} messages={messages} asFamily={false} enabled />
+        </div>
+      ) : (
+        row.assigned_lawyer === null && (
+          <div className="mt-4">
+            <Notice tone="blue">
+              The family&apos;s contact details are shown once you take this case. Taking it tells the
+              family a lawyer has accepted.
+            </Notice>
+          </div>
+        )
+      )}
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <Card>
+          <h2 className="font-semibold">Assessment</h2>
+          <ul className="mt-2 list-disc pl-5 text-sm">
+            {assessment.reasons.map((r) => (
+              <li key={r.code}>{r.text}</li>
+            ))}
+          </ul>
+          {assessment.daysInCustody !== null && (
+            <p className="mt-2 text-sm text-muted">
+              {assessment.daysInCustody} days in custody
+              {assessment.statutoryLimitDays !== null && ` (statutory limit ${assessment.statutoryLimitDays} days)`}.
+            </p>
+          )}
+          <details className="mt-3 text-sm text-muted">
+            <summary className="cursor-pointer">How the priority was worked out</summary>
+            <ul className="mt-1 list-disc pl-5">
+              {assessment.priority.reasons.map((r) => (
+                <li key={r.code}>{r.text}</li>
+              ))}
+            </ul>
+          </details>
+        </Card>
+
+        <div className="flex flex-col gap-4">
+          {assessment.lawyerChecks.length > 0 && (
+            <Notice tone="amber">
+              <h2 className="font-semibold">To check before relying on this</h2>
+              <ul className="mt-1 list-disc pl-5">
+                {assessment.lawyerChecks.map((c) => (
+                  <li key={c.code}>{c.text}</li>
+                ))}
+              </ul>
+            </Notice>
+          )}
+          {assessment.unknownSections.length > 0 && (
+            <Notice tone="blue">
+              Not in the offence list, so not assessed:{" "}
+              <strong dir="auto">{assessment.unknownSections.join(", ")}</strong>
+            </Notice>
+          )}
+        </div>
+      </div>
+
+      {activity.length > 0 && (
+        <Card className="mt-4">
+          <h2 className="font-semibold">Activity</h2>
+          <ul className="mt-2 text-sm">
+            {activity.map((a) => (
+              <li key={a.id} className="flex justify-between gap-3 border-b border-line py-1.5 last:border-0">
+                <span>
+                  {ACTIVITY_LABEL[a.action] ?? a.action}
+                  <span className="text-muted"> · {a.user_id === row.created_by ? "family" : "lawyer"}</span>
+                </span>
+                <span className="text-muted">{new Date(a.created_at).toLocaleString("en-GB")}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </Page>
+  );
+}

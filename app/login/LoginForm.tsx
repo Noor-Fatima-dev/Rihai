@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
+import { Button, Notice, inputClass } from "@/app/components/ui";
 
-const input = "rounded border border-slate-300 px-3 py-2";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -32,17 +32,17 @@ export default function LoginForm() {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <label className="flex flex-col gap-1">
-        <span className="font-medium">Email</span>
-        <input name="email" type="email" required autoComplete="email" className={input} />
+        <span className="font-semibold">Email</span>
+        <input name="email" type="email" required autoComplete="email" className={inputClass} />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="font-medium">Password</span>
-        <input name="password" type="password" required autoComplete="current-password" className={input} />
+        <span className="font-semibold">Password</span>
+        <input name="password" type="password" required autoComplete="current-password" className={inputClass} />
       </label>
-      {error && <p className="rounded bg-red-50 p-3 text-red-700">{error}</p>}
-      <button type="submit" disabled={busy} className="rounded bg-slate-900 px-4 py-3 font-medium text-white disabled:opacity-50">
+      {error && <Notice tone="red">{error}</Notice>}
+      <Button type="submit" disabled={busy}>
         {busy ? "Signing in…" : "Sign in"}
-      </button>
+      </Button>
     </form>
   );
 }

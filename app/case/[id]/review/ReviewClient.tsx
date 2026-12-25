@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import { expandSections } from "@/lib/assessment/offences.ts";
 import type { ExtractedFir, ReadField } from "@/lib/extraction.ts";
+import { Button, Card, Notice, inputClass } from "@/app/components/ui";
 
 interface Props {
   caseId: string;
@@ -15,22 +16,20 @@ interface Props {
   factSources: Record<string, string>;
 }
 
-const input = "rounded border border-slate-300 px-3 py-2 w-full";
-
 function Row({ label, field }: { label: string; field: ReadField }) {
   return (
     <div>
-      <dt className="text-sm text-slate-500">{label}</dt>
+      <dt className="text-sm text-muted">{label}</dt>
       <dd dir="auto">
         {field.found ? (
           <>
             {field.textAsWritten || field.value}
             {field.value && field.textAsWritten && field.value !== field.textAsWritten && (
-              <span className="text-slate-500"> ({field.value})</span>
+              <span className="text-muted"> ({field.value})</span>
             )}
           </>
         ) : (
-          <span className="text-slate-400">Not found on the FIR</span>
+          <span className="text-stone-400">Not found on the FIR</span>
         )}
       </dd>
     </div>
@@ -124,29 +123,27 @@ export default function ReviewClient(props: Props) {
       setSaving(false);
       return;
     }
-    router.push(`/case/${caseId}`);
+    router.push(`/case/${caseId}/details`);
     router.refresh();
   }
 
   if (reading) {
     return (
-      <div className="mt-8 rounded bg-slate-50 p-6 text-center">
-        <p className="text-lg font-medium">Reading the FIR…</p>
-        <p className="mt-1 text-slate-600">This usually takes 20 to 40 seconds. {seconds}s</p>
-        <p className="mt-3 text-sm text-slate-500">
-          Please keep this page open. Nothing is saved until you confirm.
-        </p>
-      </div>
+      <Card className="mt-6 text-center">
+        <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-brand-soft border-t-brand" aria-hidden />
+        <p className="mt-4 text-lg font-semibold">Reading the FIR…</p>
+        <p className="mt-1 text-muted">This usually takes 20 to 40 seconds. {seconds}s</p>
+        <p className="mt-3 text-sm text-muted">Please keep this page open. Nothing is saved until you confirm.</p>
+      </Card>
     );
   }
 
   if (!extracted) {
     return (
-      <div className="mt-8 flex flex-col gap-4">
-        <p className="rounded bg-red-50 p-3 text-red-700">{error}</p>
-        <div className="flex gap-3">
-          <button
-            className="rounded bg-emerald-700 px-4 py-2 text-white"
+      <div className="mt-6 flex flex-col gap-4">
+        <Notice tone="red">{error}</Notice>
+        <div className="flex flex-wrap gap-3">
+          <Button
             onClick={() => {
               setError(null);
               setSeconds(0);
@@ -154,10 +151,10 @@ export default function ReviewClient(props: Props) {
             }}
           >
             Try again
-          </button>
-          <button className="rounded border px-4 py-2" onClick={() => router.push(`/case/${caseId}`)}>
+          </Button>
+          <Button variant="secondary" onClick={() => router.push(`/case/${caseId}/details`)}>
             Skip, enter by hand
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -166,74 +163,72 @@ export default function ReviewClient(props: Props) {
   const parsedSections = sectionsText.split(",").map((s) => s.trim()).filter(Boolean);
 
   return (
-    <div className="mt-6 flex flex-col gap-6">
-      <p className="rounded bg-amber-50 p-3 text-sm">
+    <div className="mt-6 flex flex-col gap-5">
+      <Notice tone="amber">
         The computer read this from the FIR photo and <strong>can make mistakes</strong>, especially
         with handwriting. Please check each item against the FIR. A lawyer will check it again.
-      </p>
+      </Notice>
 
-      <dl className="flex flex-col gap-3 rounded border p-4">
-        <Row label="FIR number" field={extracted.firNumber} />
-        <Row label="FIR date" field={extracted.firDate} />
-        <Row label="District" field={extracted.district} />
-        <Row label="Complainant" field={extracted.complainantName} />
-        <div>
-          <dt className="text-sm text-slate-500">Accused named on the FIR</dt>
-          <dd dir="auto">
-            {extracted.accusedNames.length > 0 ? (
-              extracted.accusedNames.join(" · ")
-            ) : (
-              <span className="text-slate-400">Not found on the FIR</span>
-            )}
-          </dd>
-        </div>
-      </dl>
+      <Card>
+        <h2 className="mb-3 font-semibold">What we read</h2>
+        <dl className="grid gap-3 sm:grid-cols-2">
+          <Row label="FIR number" field={extracted.firNumber} />
+          <Row label="FIR date" field={extracted.firDate} />
+          <Row label="District" field={extracted.district} />
+          <Row label="Complainant" field={extracted.complainantName} />
+          <div className="sm:col-span-2">
+            <dt className="text-sm text-muted">Accused named on the FIR</dt>
+            <dd dir="auto">
+              {extracted.accusedNames.length > 0 ? (
+                extracted.accusedNames.join(" · ")
+              ) : (
+                <span className="text-stone-400">Not found on the FIR</span>
+              )}
+            </dd>
+          </div>
+        </dl>
+      </Card>
 
-      <div className="flex flex-col gap-4">
+      <Card className="flex flex-col gap-4">
         <h2 className="font-semibold">Confirm these two details</h2>
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-1.5">
           <span className="font-medium">Police station</span>
-          <input dir="auto" value={station} onChange={(e) => setStation(e.target.value)} className={input} />
+          <input dir="auto" value={station} onChange={(e) => setStation(e.target.value)} className={inputClass} />
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-1.5">
           <span className="font-medium">Offence sections</span>
-          <input
-            dir="auto"
-            value={sectionsText}
-            onChange={(e) => setSectionsText(e.target.value)}
-            className={input}
-          />
-          <span className="text-sm text-slate-500">Separate with commas. Write PPC if the FIR names it.</span>
+          <input dir="auto" value={sectionsText} onChange={(e) => setSectionsText(e.target.value)} className={inputClass} />
+          <span className="text-sm text-muted">Separate with commas. Write PPC if the FIR names it.</span>
         </label>
         {parsedSections.length > 0 && (
-          <ul className="text-sm text-slate-600">
+          <ul className="rounded-lg bg-stone-50 p-3 text-sm text-muted">
             {parsedSections.map((s) => {
               const read = expandSections(s);
               const understood = read.length > 0 && read.every((r) => r.startsWith("PPC "));
               return (
                 <li key={s}>
-                  {s} →{" "}
-                  {understood ? read.join(", ") : <span className="text-amber-700">act not stated (a lawyer will check)</span>}
+                  <span dir="auto">{s}</span> →{" "}
+                  {understood ? (
+                    <strong className="text-foreground">{read.join(", ")}</strong>
+                  ) : (
+                    <span className="text-amber-800">act not stated (a lawyer will check)</span>
+                  )}
                 </li>
               );
             })}
           </ul>
         )}
-      </div>
+      </Card>
 
-      {error && <p className="rounded bg-red-50 p-3 text-red-700">{error}</p>}
+      {error && <Notice tone="red">{error}</Notice>}
 
-      <div className="flex gap-3">
-        <button
-          onClick={confirm}
-          disabled={saving}
-          className="rounded bg-emerald-700 px-4 py-3 font-medium text-white disabled:opacity-50"
-        >
-          {saving ? "Saving…" : "Confirm"}
-        </button>
-        <button className="rounded border px-4 py-3" onClick={() => router.push(`/case/${caseId}`)}>
+      <div className="flex flex-wrap gap-3">
+        <Button onClick={confirm} disabled={saving}>
+          {saving ? "Saving…" : "Confirm and continue"}
+        </Button>
+        <Button variant="secondary" onClick={() => router.push(`/case/${caseId}/details`)}>
           Skip
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -3,45 +3,15 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
-
-// A yes / no / don't know answer. "Don't know" is saved as null, never guessed.
-function tri(value: FormDataEntryValue | null): boolean | null {
-  if (value === "yes") return true;
-  if (value === "no") return false;
-  return null;
-}
-
-function text(value: FormDataEntryValue | null): string | null {
-  const s = typeof value === "string" ? value.trim() : "";
-  return s === "" ? null : s;
-}
-
-function TriState({ name, label }: { name: string; label: string }) {
-  return (
-    <fieldset className="flex flex-col gap-1">
-      <legend className="font-medium">{label}</legend>
-      <div className="flex gap-4">
-        {[
-          ["yes", "Yes"],
-          ["no", "No"],
-          ["", "Don't know"],
-        ].map(([value, text]) => (
-          <label key={value} className="flex items-center gap-1">
-            <input type="radio" name={name} value={value} defaultChecked={value === ""} />
-            {text}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
-const input = "rounded border border-slate-300 px-3 py-2";
+import { text } from "@/lib/forms.ts";
+import { normalisePkPhone } from "@/lib/phone.ts";
+import { Button, Card, Choice, Notice, inputClass } from "@/app/components/ui";
 
 export default function CaseForm() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [fileName, setFileName] = useState<string | null>(null);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,43 +28,32 @@ export default function CaseForm() {
         if (signInError) throw new Error(`Could not start a session: ${signInError.message}`);
       }
 
+      const phone = normalisePkPhone(String(form.get("phone") ?? ""));
+      if (!phone) throw new Error("Please enter a valid Pakistani phone number, for example 0300 1234567.");
+
       const aiConsent = form.get("consent_ai") === "on";
-      const ageText = text(form.get("age"));
-      const facts = {
-        police_station: text(form.get("police_station")),
-        sections: (text(form.get("sections")) ?? "")
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
-        arrest_date: text(form.get("arrest_date")),
-        in_custody: tri(form.get("in_custody")),
-        bail_status: text(form.get("bail_status")),
-        trial_concluded: tri(form.get("trial_concluded")),
-        sex: text(form.get("sex")),
-        age: ageText === null ? null : Number(ageText),
-        sick_or_infirm: tri(form.get("sick_or_infirm")),
-        has_lawyer: tri(form.get("has_lawyer")),
-      };
-
-      // Everything on this form comes from the family or volunteer.
-      const fact_sources = Object.fromEntries(
-        Object.entries(facts)
-          .filter(([, v]) => v !== null && !(Array.isArray(v) && v.length === 0))
-          .map(([k]) => [k, "family"]),
-      );
-
+      const now = new Date().toISOString();
       const { data: created, error: insertError } = await supabase
         .from("cases")
         .insert({
-          ...facts,
           person_name: text(form.get("person_name")),
-          fact_sources,
-          consent_at: new Date().toISOString(),
-          consent_ai_at: aiConsent ? new Date().toISOString() : null,
+          consent_at: now,
+          consent_ai_at: aiConsent ? now : null,
         })
-        .select("id")
+        .select("id, tracking_code")
         .single();
       if (insertError) throw new Error(`Could not save the case: ${insertError.message}`);
+
+      const { error: contactError } = await supabase.from("case_contacts").insert({
+        case_id: created.id,
+        contact_name: text(form.get("contact_name")),
+        relationship: text(form.get("relationship")),
+        phone,
+        preferred_channel: text(form.get("preferred_channel")) ?? "either",
+        contact_language: text(form.get("contact_language")),
+        best_time: text(form.get("best_time")),
+      });
+      if (contactError) throw new Error(`Could not save your contact details: ${contactError.message}`);
 
       const file = form.get("fir");
       const hasFile = file instanceof File && file.size > 0;
@@ -104,15 +63,15 @@ export default function CaseForm() {
         const { error: uploadError } = await supabase.storage
           .from("case-documents")
           .upload(path, file, { contentType: file.type });
-        if (uploadError) throw new Error(`Case saved, but the FIR upload failed: ${uploadError.message}`);
+        if (uploadError) throw new Error(`The FIR upload failed: ${uploadError.message}`);
         const { error: docError } = await supabase
           .from("documents")
           .insert({ case_id: created.id, storage_path: path, kind: "fir" });
-        if (docError) throw new Error(`Case saved, but the FIR record failed: ${docError.message}`);
+        if (docError) throw new Error(`The FIR could not be recorded: ${docError.message}`);
       }
 
-      // With AI consent and a FIR, go on to check what the AI read.
-      router.push(hasFile && aiConsent ? `/case/${created.id}/review` : `/case/${created.id}`);
+      // With AI consent and a FIR, check what was read; otherwise go straight to the questions.
+      router.push(`/case/${created.id}/${hasFile && aiConsent ? "review" : "details"}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setSaving(false);
@@ -121,89 +80,99 @@ export default function CaseForm() {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-5">
-      <label className="flex flex-col gap-1">
-        <span className="font-medium">Name of the person in custody *</span>
-        <input name="person_name" required className={input} />
-      </label>
+      <Card className="flex flex-col gap-5">
+        <label className="flex flex-col gap-1.5">
+          <span className="font-semibold">Name of the person in custody *</span>
+          <input name="person_name" required className={inputClass} dir="auto" />
+        </label>
 
-      <label className="flex flex-col gap-1">
-        <span className="font-medium">FIR photo</span>
-        <input name="fir" type="file" accept="image/*,application/pdf" />
-      </label>
+        <div>
+          <span className="font-semibold">Photo or PDF of the FIR</span>
+          <label className="mt-1.5 flex cursor-pointer flex-col items-center gap-1 rounded-lg border-2 border-dashed border-line bg-stone-50 px-4 py-8 text-center hover:border-brand">
+            <span className="text-3xl" aria-hidden>📄</span>
+            <span className="font-medium text-brand">{fileName ?? "Tap to choose or take a photo"}</span>
+            <span className="text-sm text-muted">JPG, PNG or PDF, up to 10 MB</span>
+            <input
+              name="fir"
+              type="file"
+              accept="image/*,application/pdf"
+              capture="environment"
+              className="sr-only"
+              onChange={(e) => setFileName(e.target.files?.[0]?.name ?? null)}
+            />
+          </label>
+        </div>
+      </Card>
 
-      <label className="flex flex-col gap-1">
-        <span className="font-medium">Police station</span>
-        <input name="police_station" className={input} />
-      </label>
+      <Card className="flex flex-col gap-5">
+        <div>
+          <h2 className="font-semibold">How can a lawyer reach you?</h2>
+          <p className="text-sm text-muted">
+            Only the lawyer who takes the case will see this. You also get a case code to open the
+            case again later.
+          </p>
+        </div>
+        <label className="flex flex-col gap-1.5">
+          <span className="font-semibold">Your name *</span>
+          <input name="contact_name" required className={inputClass} dir="auto" autoComplete="name" />
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="font-semibold">Your relationship to the person</span>
+          <select name="relationship" defaultValue="" className={inputClass}>
+            <option value="">Choose…</option>
+            {["Mother", "Father", "Wife or husband", "Son or daughter", "Brother or sister", "Other relative", "Friend", "Volunteer or NGO worker"].map((r) => (
+              <option key={r}>{r}</option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="font-semibold">Phone number *</span>
+          <input name="phone" type="tel" required placeholder="0300 1234567" className={inputClass} autoComplete="tel" />
+          <span className="text-sm text-muted">A number the lawyer can call or message.</span>
+        </label>
+        <Choice
+          name="preferred_channel"
+          label="How should the lawyer contact you?"
+          defaultValue="either"
+          options={[["call", "Phone call"], ["whatsapp", "WhatsApp"], ["either", "Either"]]}
+        />
+        <Choice
+          name="contact_language"
+          label="Which language do you prefer?"
+          defaultValue="ur"
+          options={[["ur", "Urdu"], ["pa", "Punjabi"], ["en", "English"]]}
+        />
+        <label className="flex flex-col gap-1.5">
+          <span className="font-semibold">Best time to call</span>
+          <input name="best_time" placeholder="e.g. after 5 pm" className={inputClass} />
+        </label>
+      </Card>
 
-      <label className="flex flex-col gap-1">
-        <span className="font-medium">Offence sections</span>
-        <input name="sections" placeholder="e.g. 302/34 PPC, 324 PPC" className={input} />
-        <span className="text-sm text-slate-500">As written on the FIR. Separate with commas.</span>
-      </label>
+      <Card className="flex flex-col gap-3">
+        <h2 className="font-semibold">Your permission</h2>
+        <label className="flex items-start gap-3">
+          <input name="consent" type="checkbox" required className="mt-1.5 h-4 w-4 accent-[#0f5c4d]" />
+          <span>
+            Rihai may store these details and the FIR, and share them with legal aid lawyers to help
+            this person. <span className="text-muted">(required)</span>
+          </span>
+        </label>
+        <label className="flex items-start gap-3">
+          <input name="consent_ai" type="checkbox" className="mt-1.5 h-4 w-4 accent-[#0f5c4d]" />
+          <span>
+            The FIR photo may be sent to Google&apos;s Gemini AI to be read automatically.{" "}
+            <span className="text-muted">
+              (optional. If you do not agree, you will type the details yourself.)
+            </span>
+          </span>
+        </label>
+      </Card>
 
-      <label className="flex flex-col gap-1">
-        <span className="font-medium">Date of arrest</span>
-        <input name="arrest_date" type="date" className={input} />
-        <span className="text-sm text-slate-500">Leave empty if you don&apos;t know.</span>
-      </label>
+      {error && <Notice tone="red">{error}</Notice>}
 
-      <TriState name="in_custody" label="Is the person still in custody?" />
-
-      <label className="flex flex-col gap-1">
-        <span className="font-medium">Bail</span>
-        <select name="bail_status" defaultValue="" className={input}>
-          <option value="">Don&apos;t know</option>
-          <option value="none">No bail granted</option>
-          <option value="granted_surety_unpaid">Bail granted, but surety not arranged</option>
-          <option value="released">Released on bail</option>
-        </select>
-      </label>
-
-      <TriState name="trial_concluded" label="Has the trial ended?" />
-
-      <label className="flex flex-col gap-1">
-        <span className="font-medium">Sex</span>
-        <select name="sex" defaultValue="" className={input}>
-          <option value="">Don&apos;t know</option>
-          <option value="male">Male</option>
-          <option value="female">Female</option>
-        </select>
-      </label>
-
-      <label className="flex flex-col gap-1">
-        <span className="font-medium">Age</span>
-        <input name="age" type="number" min={0} max={120} className={input} />
-      </label>
-
-      <TriState name="sick_or_infirm" label="Is the person seriously sick or infirm?" />
-      <TriState name="has_lawyer" label="Does the person already have a lawyer?" />
-
-      <label className="flex items-start gap-2 rounded bg-slate-50 p-3">
-        <input name="consent" type="checkbox" required className="mt-1" />
-        <span>
-          I agree that Rihai may store these details and the FIR, and share them with legal aid
-          lawyers to help this person. *
-        </span>
-      </label>
-
-      <label className="flex items-start gap-2 rounded bg-slate-50 p-3">
-        <input name="consent_ai" type="checkbox" className="mt-1" />
-        <span>
-          Optional: I agree that the FIR photo may be sent to Google&apos;s Gemini AI to be read
-          automatically. If I do not agree, I will type the details myself.
-        </span>
-      </label>
-
-      {error && <p className="rounded bg-red-50 p-3 text-red-700">{error}</p>}
-
-      <button
-        type="submit"
-        disabled={saving}
-        className="rounded bg-emerald-700 px-4 py-3 font-medium text-white disabled:opacity-50"
-      >
-        {saving ? "Saving…" : "Submit case"}
-      </button>
+      <Button type="submit" disabled={saving}>
+        {saving ? "Saving…" : "Continue"}
+      </Button>
     </form>
   );
 }

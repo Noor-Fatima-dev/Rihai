@@ -1,26 +1,36 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f6f4ee;
+  --foreground: #1b2420;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --color-brand: #0f5c4d;
+  --color-brand-dark: #0a4439;
+  --color-brand-soft: #e3f0ec;
+  --color-muted: #5a655f;
+  --color-line: #e0dcd0;
+  --font-sans: var(--font-geist-sans), var(--font-urdu), sans-serif;
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  line-height: 1.6;
+}
+
+/* Urdu reads better a little larger with more line height. */
+[dir="rtl"], [lang="ur"] {
+  font-size: 1.08em;
+  line-height: 1.9;
+}
+
+:focus-visible {
+  outline: 3px solid #0f5c4d;
+  outline-offset: 2px;
 }
