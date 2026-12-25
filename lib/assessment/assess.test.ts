@@ -89,7 +89,9 @@ describe("bail category", () => {
     const a = assessCase(facts({ sections: ["PPC 147", "PPC 999"] }), AS_OF);
     assert.equal(a.category, "NEEDS_INFORMATION");
     assert.deepEqual(a.unknownSections, ["PPC 999"]);
-    assert.ok(a.missing.includes("sections"));
+    // The sections were given; they are unrecognised, not missing.
+    assert.ok(!a.missing.includes("sections"));
+    assert.ok(a.reasons.some((r) => r.code === "UNRECOGNISED_SECTIONS"));
   });
 
   test("10 years punishment is prohibitory", () => {

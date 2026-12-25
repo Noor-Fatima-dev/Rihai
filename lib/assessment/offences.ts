@@ -31,7 +31,7 @@ const JOINT_LIABILITY_SECTIONS = new Set(["PPC 34", "PPC 149"]);
 const BY_SECTION = new Map(CATALOGUE.map((o) => [o.section, o]));
 
 /** Urdu (۰-۹) and Arabic (٠-٩) digits to ASCII. */
-function toAsciiDigits(s: string): string {
+export function toAsciiDigits(s: string): string {
   return s
     .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
     .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660));

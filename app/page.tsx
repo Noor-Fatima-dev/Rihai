@@ -20,14 +20,14 @@ export default function Home() {
             Upload the FIR, understand the case in simple words, and reach a legal aid lawyer who
             sees the most urgent cases first.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <LinkButton href="/case/new" variant="secondary" className="!border-white !bg-white text-brand">
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <LinkButton href="/case/new" variant="secondary" className="!border-white !bg-white text-brand sm:order-first">
               Submit a case
             </LinkButton>
-            <LinkButton href="/track" variant="ghost" className="!text-white">
+            <LinkButton href="/track" variant="ghost" className="!text-white !border !border-white/40">
               Open my case
             </LinkButton>
-            <LinkButton href="/lawyer" variant="ghost" className="!text-white">
+            <LinkButton href="/lawyer" variant="ghost" className="!text-white !border !border-white/40">
               I am a lawyer →
             </LinkButton>
           </div>
@@ -52,9 +52,9 @@ export default function Home() {
 
         <div className="mt-10 grid gap-4 sm:grid-cols-3">
           {[
-            ["The computer reads, a person decides", "AI reads the FIR. You confirm every detail, and a lawyer checks it again."],
+            ["The computer reads, a person decides", "AI reads the FIR twice and flags where it is unsure. You confirm every detail, and a lawyer checks it again."],
             ["Never guesses", "If something is not known, we say so and ask. Nothing is filled in by assumption."],
-            ["Private by design", "Documents are stored privately. Only you and the lawyers on your case can see them."],
+            ["Private by design", "Files are stored privately, lawyers' views of your case are logged for you to see, and you can delete everything at any time."],
           ].map(([title, body]) => (
             <div key={title} className="border-l-4 border-brand pl-4">
               <h3 className="font-semibold">{title}</h3>
@@ -62,6 +62,11 @@ export default function Home() {
             </div>
           ))}
         </div>
+        <p className="mt-8 text-sm">
+          <LinkButton href="/how-it-works" variant="ghost" className="!px-0">
+            How we use AI and your data, and what is built so far →
+          </LinkButton>
+        </p>
       </section>
     </main>
   );

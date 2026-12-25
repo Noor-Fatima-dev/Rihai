@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { io } from "next/cache";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -22,3 +23,13 @@ export const createClient = (cookieStore: Awaited<ReturnType<typeof cookies>>) =
     },
   });
 };
+
+/**
+ * Supabase client for Server Components. Awaits io() first because the auth
+ * library reads the clock to check whether a session has expired; Cache
+ * Components requires that to happen at request time, not during prerender.
+ */
+export async function createServerSupabase() {
+  await io();
+  return createClient(await cookies());
+}

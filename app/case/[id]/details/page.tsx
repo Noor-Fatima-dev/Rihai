@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
-import { cookies } from "next/headers";
-import { createClient } from "@/utils/supabase/server";
+import { createServerSupabase } from "@/utils/supabase/server";
 import type { CaseRow } from "@/lib/cases.ts";
 import { Page, Steps } from "@/app/components/ui";
 import DetailsForm from "./DetailsForm";
@@ -24,7 +23,7 @@ export default function DetailsPage({ params }: PageProps<"/case/[id]/details">)
 
 async function Details({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const supabase = createClient(await cookies());
+  const supabase = await createServerSupabase();
   const { data: row } = await supabase.from("cases").select("*").eq("id", id).maybeSingle<CaseRow>();
   if (!row) notFound();
   // Once a lawyer has the case, details are changed by the lawyer.

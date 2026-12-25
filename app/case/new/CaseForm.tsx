@@ -4,10 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import { text } from "@/lib/forms.ts";
+import { CONSENT_VERSION } from "@/lib/consent.ts";
 import { normalisePkPhone } from "@/lib/phone.ts";
 import { Button, Card, Choice, Notice, inputClass } from "@/app/components/ui";
 
-export default function CaseForm() {
+export default function CaseForm({ aiOnFreeTier }: { aiOnFreeTier: boolean }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -39,6 +40,7 @@ export default function CaseForm() {
           person_name: text(form.get("person_name")),
           consent_at: now,
           consent_ai_at: aiConsent ? now : null,
+          consent_version: CONSENT_VERSION,
         })
         .select("id, tracking_code")
         .single();
@@ -166,6 +168,13 @@ export default function CaseForm() {
             </span>
           </span>
         </label>
+        {aiOnFreeTier && (
+          <Notice tone="amber">
+            <strong>Test version.</strong> This version uses Google&apos;s free AI service, where Google
+            may use what is sent to improve its products and its staff may read it. Please upload only
+            sample documents, not a real family&apos;s FIR.
+          </Notice>
+        )}
       </Card>
 
       {error && <Notice tone="red">{error}</Notice>}

@@ -9,7 +9,7 @@ export default function NewCasePage() {
       <p className="mt-1 mb-6 text-muted">
         A photo of the FIR is enough to begin. You will check everything we read before it is saved.
       </p>
-      <CaseForm />
+      <CaseForm aiOnFreeTier={process.env.GEMINI_PAID !== "true"} />
     </Page>
   );
 }

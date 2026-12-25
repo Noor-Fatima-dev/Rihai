@@ -12,6 +12,7 @@ import { formatPhone } from "@/lib/phone.ts";
 import { Card, LinkButton, Notice, Page, Steps } from "@/app/components/ui";
 import CopyCode from "@/app/components/CopyCode";
 import MessageThread from "@/app/components/MessageThread";
+import DeleteCase from "@/app/components/DeleteCase";
 
 const STAGES = ["Submitted", "Details confirmed", "Lawyer assigned", "Action filed"];
 
@@ -22,19 +23,26 @@ interface Props {
   activity: { id: number; action: string; created_at: string }[];
   lawyer: LawyerProfile | null;
   messages: MessageRow[];
+  views: { id: number; action: string; created_at: string }[];
+  summary: string;
 }
 
-export default function FamilyView({ row, assessment, files, activity, lawyer, messages }: Props) {
+export default function FamilyView({ row, assessment, files, activity, lawyer, messages, views, summary }: Props) {
   const stage = STATUS_STAGE[row.status] ?? 0;
   const locked = row.assigned_lawyer !== null;
   const fir = files.find((f) => f.kind === "fir");
-  const readable = [row.police_station, row.sections.join(", ")].filter(Boolean).join(" · ");
+  const unrecognised = assessment.category === "NEEDS_INFORMATION" && assessment.unknownSections.length > 0;
 
   return (
     <Page>
       <Steps current="Summary" />
       <h1 className="text-2xl font-bold" dir="auto">{row.person_name}</h1>
-      {readable && <p className="text-muted" dir="auto">{readable}</p>}
+      {(row.police_station || row.sections.length > 0) && (
+        <p className="flex flex-wrap gap-x-3 text-muted">
+          {row.police_station && <span dir="auto">{row.police_station}</span>}
+          {row.sections.length > 0 && <span dir="ltr">{row.sections.join(", ")}</span>}
+        </p>
+      )}
 
       {lawyer ? (
         <Card className="mt-5 border-emerald-300 bg-emerald-50">
@@ -92,9 +100,24 @@ export default function FamilyView({ row, assessment, files, activity, lawyer, m
         </ol>
       </Card>
 
+      {summary && (
+        <Card className="mt-4 border-sky-200 bg-sky-50">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-sky-900">What the FIR says, in one line</h2>
+          <p className="mt-2 text-lg">{summary}</p>
+          <p className="mt-2 text-xs text-muted">
+            Written by AI and checked by a computer program for wording that implies guilt. It can still be
+            wrong, so a lawyer will read the FIR itself. This describes an allegation, not a fact.
+          </p>
+        </Card>
+      )}
+
       <Card className="mt-4">
         <h2 className="font-semibold">What this means</h2>
-        <p className="mt-2">{FAMILY_EXPLANATION[assessment.category]}</p>
+        <p className="mt-2">
+          {unrecognised
+            ? "Some of the offence sections on the FIR are not in our list yet, so we cannot say anything about bail. A lawyer will look at them."
+            : FAMILY_EXPLANATION[assessment.category]}
+        </p>
         {assessment.daysInCustody !== null && (
           <p className="mt-2 text-muted">In custody for {assessment.daysInCustody} days, going by the arrest date given.</p>
         )}
@@ -149,6 +172,23 @@ export default function FamilyView({ row, assessment, files, activity, lawyer, m
         </Card>
       )}
 
+      <Card className="mt-4">
+        <h2 className="font-semibold">Who has looked at your case</h2>
+        {views.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">No lawyer has opened your case yet.</p>
+        ) : (
+          <ul className="mt-2 text-sm">
+            {views.map((v) => (
+              <li key={v.id} className="flex justify-between gap-3 border-b border-line py-1.5 last:border-0">
+                <span>{v.action === "viewed_contact" ? "The lawyer on your case viewed your contact details" : "A legal aid lawyer opened your case"}</span>
+                <span className="text-muted">{new Date(v.created_at).toLocaleString("en-GB")}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-2 text-xs text-muted">Contact details are only shown to the lawyer who takes your case.</p>
+      </Card>
+
       {fir?.url && (
         <p className="mt-4 text-sm">
           <a href={fir.url} target="_blank" rel="noreferrer" className="text-brand underline">
@@ -156,6 +196,8 @@ export default function FamilyView({ row, assessment, files, activity, lawyer, m
           </a>
         </p>
       )}
+
+      <div className="mt-4"><DeleteCase caseId={row.id} hasLawyer={locked} /></div>
 
       {locked && <div className="mt-4"><Notice tone="blue">A lawyer now has this case. To change a detail, send them a message.</Notice></div>}
     </Page>

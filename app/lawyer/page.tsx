@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { cookies } from "next/headers";
-import { createClient } from "@/utils/supabase/server";
+import { createServerSupabase } from "@/utils/supabase/server";
 import { assessCase, rankCases } from "@/lib/assessment/index.ts";
-import { CATEGORY_LABEL, STATUS_LABEL, toCaseFacts, todayInPakistan, type CaseRow } from "@/lib/cases.ts";
+import { isExtractionResult } from "@/lib/extraction.ts";
+import { CATEGORY_LABEL, FIELD_LABEL, STATUS_LABEL, toCaseFacts, todayInPakistan, type CaseRow } from "@/lib/cases.ts";
 import { Badge, Card, LinkButton, Page } from "@/app/components/ui";
 import { PriorityBadge } from "@/app/components/AssessmentView";
 import SignOutButton from "./SignOutButton";
@@ -37,7 +37,7 @@ async function CaseList({ searchParams }: { searchParams: Promise<{ f?: string |
   const raw = (await searchParams).f;
   const filter = FILTERS.some(([k]) => k === raw) ? (raw as string) : "all";
 
-  const supabase = createClient(await cookies());
+  const supabase = await createServerSupabase();
   const { data: auth } = await supabase.auth.getUser();
   const { data: profile } = auth.user
     ? await supabase.from("profiles").select("role").eq("id", auth.user.id).maybeSingle()
@@ -54,6 +54,13 @@ async function CaseList({ searchParams }: { searchParams: Promise<{ f?: string |
 
   const { data: rows, error } = await supabase.from("cases").select("*").returns<CaseRow[]>();
   if (error) return <p className="mt-6 text-red-700">Could not load cases: {error.message}</p>;
+
+  // One-line AI summaries of the allegation, where a FIR has been read.
+  const { data: firDocs } = await supabase.from("documents").select("case_id, extracted").eq("kind", "fir").eq("extraction_status", "done");
+  const summaries = new Map<string, string>();
+  for (const d of firDocs ?? []) {
+    if (isExtractionResult(d.extracted) && d.extracted.fir.allegationSummary) summaries.set(d.case_id as string, d.extracted.fir.allegationSummary);
+  }
 
   const today = todayInPakistan();
   const all = rankCases(
@@ -134,6 +141,11 @@ async function CaseList({ searchParams }: { searchParams: Promise<{ f?: string |
                       {data!.person_name}
                     </Link>
                     {data!.police_station && <p className="text-xs text-muted" dir="auto">{data!.police_station}</p>}
+                    {summaries.get(id) && (
+                      <p className="mt-0.5 line-clamp-2 max-w-xs text-xs italic text-muted" title="AI summary of the allegation. Not a finding.">
+                        {summaries.get(id)}
+                      </p>
+                    )}
                   </td>
                   <td>{CATEGORY_LABEL[assessment.category]}</td>
                   <td>{assessment.daysInCustody ?? "?"}</td>
@@ -142,7 +154,9 @@ async function CaseList({ searchParams }: { searchParams: Promise<{ f?: string |
                       {mine({ id, assessment, data }) ? "Mine" : STATUS_LABEL[data!.status] ?? data!.status}
                     </Badge>
                   </td>
-                  <td className="pr-4">{assessment.missing.length > 0 ? assessment.missing.length : "–"}</td>
+                  <td className="pr-4" title={assessment.missing.map((f) => FIELD_LABEL[f]).join(", ")}>
+                    {assessment.missing.length > 0 ? assessment.missing.length : "–"}
+                  </td>
                 </tr>
               ))}
             </tbody>

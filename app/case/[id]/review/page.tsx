@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
-import { cookies } from "next/headers";
-import { createClient } from "@/utils/supabase/server";
-import type { ExtractedFir } from "@/lib/extraction.ts";
+import { createServerSupabase } from "@/utils/supabase/server";
+import { isExtractionResult } from "@/lib/extraction.ts";
 import { Page, Steps } from "@/app/components/ui";
 import ReviewClient from "./ReviewClient";
 
@@ -20,7 +19,7 @@ export default function ReviewPage({ params }: PageProps<"/case/[id]/review">) {
 
 async function Review({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const supabase = createClient(await cookies());
+  const supabase = await createServerSupabase();
 
   const { data: row } = await supabase
     .from("cases")
@@ -45,7 +44,7 @@ async function Review({ params }: { params: Promise<{ id: string }> }) {
     <ReviewClient
       caseId={id}
       documentId={doc.id}
-      initialExtracted={doc.extraction_status === "done" ? (doc.extracted as ExtractedFir) : null}
+      initialResult={doc.extraction_status === "done" && isExtractionResult(doc.extracted) ? doc.extracted : null}
       policeStation={row.police_station}
       sections={row.sections ?? []}
       factSources={row.fact_sources ?? {}}

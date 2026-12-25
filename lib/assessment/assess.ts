@@ -17,6 +17,7 @@
 //   1 year (6 months for a woman), or 2 years (1 year for a woman) for an
 //   offence punishable with death, unless an exception applies.
 
+import { FIELD_LABEL } from "./labels.ts";
 import { expandSections, lookupSection } from "./offences.ts";
 import type {
   Assessment,
@@ -266,11 +267,20 @@ export function assessCase(facts: CaseFacts, asOf: string): Assessment {
     }
   } else {
     category = "NEEDS_INFORMATION";
-    reasons.push({
-      code: "INSUFFICIENT_OFFENCE_DATA",
-      text: "The offences could not be fully identified, so no bail category can be given yet.",
-    });
-    missing.add("sections");
+    if (unknownSections.length > 0) {
+      // The family gave the sections; they are just not in our list yet. That is
+      // for a lawyer to resolve, so the sections are not reported as missing.
+      reasons.push({
+        code: "UNRECOGNISED_SECTIONS",
+        text: "Some offence sections are not in the offence list yet, so no bail category can be given until a lawyer assesses them.",
+      });
+    } else {
+      reasons.push({
+        code: "INSUFFICIENT_OFFENCE_DATA",
+        text: "The offences could not be fully identified, so no bail category can be given yet.",
+      });
+      missing.add("sections");
+    }
   }
 
   if (
@@ -296,7 +306,7 @@ export function assessCase(facts: CaseFacts, asOf: string): Assessment {
   if (priority.understated.length > 0) {
     lawyerChecks.push({
       code: "PRIORITY_MAY_BE_LOW",
-      text: `Priority may be understated because these are unknown: ${priority.understated.join(", ")}.`,
+      text: `Priority may be understated because these are unknown: ${priority.understated.map((f) => FIELD_LABEL[f].replace(/\?$/, "")).join(", ")}.`,
     });
   }
 

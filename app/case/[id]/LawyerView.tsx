@@ -8,10 +8,12 @@ import {
   type ContactRow,
   type MessageRow,
 } from "@/lib/cases.ts";
+import { FIELD_KEYS, agreementCounts, type ExtractionResult } from "@/lib/extraction.ts";
 import { Badge, Card, LinkButton, Notice, Page } from "@/app/components/ui";
 import { PriorityBadge } from "@/app/components/AssessmentView";
 import ContactCard from "@/app/components/ContactCard";
 import MessageThread from "@/app/components/MessageThread";
+import ViewLogger from "@/app/components/ViewLogger";
 import LawyerActions from "./LawyerActions";
 
 interface Props {
@@ -23,6 +25,7 @@ interface Props {
   lawyerHasPhone: boolean;
   contact: ContactRow | null;
   messages: MessageRow[];
+  ai: ExtractionResult | null;
 }
 
 const yn = (v: boolean | null) => (v === null ? null : v ? "Yes" : "No");
@@ -32,7 +35,7 @@ const BAIL: Record<string, string> = {
   released: "Released on bail",
 };
 
-export default function LawyerView({ row, assessment, files, activity, lawyerId, lawyerHasPhone, contact, messages }: Props) {
+export default function LawyerView({ row, assessment, files, activity, lawyerId, lawyerHasPhone, contact, messages, ai }: Props) {
   const facts: [label: string, key: string, value: string | null][] = [
     ["Police station", "police_station", row.police_station],
     ["Sections", "sections", row.sections.length ? row.sections.join(", ") : null],
@@ -51,6 +54,7 @@ export default function LawyerView({ row, assessment, files, activity, lawyerId,
 
   return (
     <Page wide>
+      <ViewLogger caseId={row.id} mine={mine} />
       <LinkButton href="/lawyer" variant="ghost" className="!px-0">
         ← All cases
       </LinkButton>
@@ -74,7 +78,7 @@ export default function LawyerView({ row, assessment, files, activity, lawyerId,
         />
       </div>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+      <div className="mt-6 grid items-start gap-4 lg:grid-cols-2">
         <Card>
           <h2 className="font-semibold">FIR</h2>
           {fir?.url ? (
@@ -122,7 +126,7 @@ export default function LawyerView({ row, assessment, files, activity, lawyerId,
       </div>
 
       {mine ? (
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
           {contact ? <ContactCard contact={contact} /> : <Notice tone="amber">No contact details were saved for this case.</Notice>}
           <MessageThread caseId={row.id} messages={messages} asFamily={false} enabled />
         </div>
@@ -137,7 +141,37 @@ export default function LawyerView({ row, assessment, files, activity, lawyerId,
         )
       )}
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      {ai && (
+        <Card className="mt-4 border-sky-200">
+          <h2 className="font-semibold">How the AI read this FIR</h2>
+          {ai.fir.allegationSummary ? (
+            <p className="mt-2 text-lg">{ai.fir.allegationSummary}</p>
+          ) : (
+            <p className="mt-2 text-sm text-muted">
+              No summary was produced
+              {ai.trace.summaryRejected ? ` (rejected by our checks: ${ai.trace.summaryRejected})` : ""}.
+            </p>
+          )}
+          <p className="mt-1 text-xs text-muted">
+            AI summary of the allegation, not a finding. Read the FIR itself. The AI is told to leave names out, and a program rejects summaries with the person&apos;s name or a long number.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2 text-sm">
+            {FIELD_KEYS.map((k) => (
+              <Badge key={k} tone={ai.agreement[k] === "agree" ? "green" : ai.agreement[k] === "disagree" ? "amber" : "neutral"}>
+                {{ firNumber: "FIR no.", firDate: "FIR date", policeStation: "Station", district: "District", sections: "Sections" }[k]}:{" "}
+                {ai.agreement[k] === "agree" ? "readings agreed" : ai.agreement[k] === "disagree" ? "readings differed" : "read once"}
+              </Badge>
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-muted">
+            {ai.trace.model} · prompt {ai.trace.promptVersion} · {ai.trace.passesSucceeded} independent
+            reading{ai.trace.passesSucceeded === 1 ? "" : "s"} · {(() => { const c = agreementCounts(ai); return `${c.agreed} of ${c.total} fields matched`; })()} ·{" "}
+            {(ai.trace.durationMs / 1000).toFixed(0)}s. A person confirmed the details before they were saved.
+          </p>
+        </Card>
+      )}
+
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
         <Card>
           <h2 className="font-semibold">Assessment</h2>
           <ul className="mt-2 list-disc pl-5 text-sm">
@@ -172,12 +206,6 @@ export default function LawyerView({ row, assessment, files, activity, lawyerId,
               </ul>
             </Notice>
           )}
-          {assessment.unknownSections.length > 0 && (
-            <Notice tone="blue">
-              Not in the offence list, so not assessed:{" "}
-              <strong dir="auto">{assessment.unknownSections.join(", ")}</strong>
-            </Notice>
-          )}
         </div>
       </div>
 
@@ -189,7 +217,7 @@ export default function LawyerView({ row, assessment, files, activity, lawyerId,
               <li key={a.id} className="flex justify-between gap-3 border-b border-line py-1.5 last:border-0">
                 <span>
                   {ACTIVITY_LABEL[a.action] ?? a.action}
-                  <span className="text-muted"> · {a.user_id === row.created_by ? "family" : "lawyer"}</span>
+                  <span className="text-muted"> · {a.user_id === row.assigned_lawyer ? "lawyer" : "family"}</span>
                 </span>
                 <span className="text-muted">{new Date(a.created_at).toLocaleString("en-GB")}</span>
               </li>

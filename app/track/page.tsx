@@ -1,14 +1,16 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { cookies } from "next/headers";
-import { createClient } from "@/utils/supabase/server";
+import { createServerSupabase } from "@/utils/supabase/server";
 import { STATUS_LABEL } from "@/lib/cases.ts";
-import { Badge, Card, Page } from "@/app/components/ui";
+import { Badge, Card, Notice, Page } from "@/app/components/ui";
 import ClaimForm from "./ClaimForm";
 
-export default function TrackPage() {
+export default function TrackPage({ searchParams }: PageProps<"/track">) {
   return (
     <Page>
+      <Suspense fallback={null}>
+        <DeletedNotice searchParams={searchParams} />
+      </Suspense>
       <h1 className="text-2xl font-bold">Open my case</h1>
       <p className="mt-1 mb-5 text-muted">
         Enter the case code you were given and the phone number you used when you submitted it.
@@ -24,7 +26,7 @@ export default function TrackPage() {
 }
 
 async function MyCases() {
-  const supabase = createClient(await cookies());
+  const supabase = await createServerSupabase();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return null;
   const { data: cases } = await supabase
@@ -51,5 +53,14 @@ async function MyCases() {
         ))}
       </ul>
     </section>
+  );
+}
+
+async function DeletedNotice({ searchParams }: { searchParams: Promise<{ deleted?: string | string[] }> }) {
+  if ((await searchParams).deleted !== "1") return null;
+  return (
+    <div className="mb-5">
+      <Notice tone="blue">Your case, files and messages have been permanently deleted.</Notice>
+    </div>
   );
 }

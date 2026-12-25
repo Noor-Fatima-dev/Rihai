@@ -16,6 +16,8 @@ export async function generateJson(opts: {
   schema: object;
   mimeType: string;
   base64: string;
+  /** Different values give independent readings of the same page. */
+  temperature?: number;
 }): Promise<string> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error("GEMINI_API_KEY is not set.");
@@ -28,7 +30,7 @@ export async function generateJson(opts: {
     generationConfig: {
       responseMimeType: "application/json",
       responseSchema: opts.schema,
-      temperature: 0,
+      temperature: opts.temperature ?? 0,
       thinkingConfig: { thinkingLevel: "minimal" },
     },
   });

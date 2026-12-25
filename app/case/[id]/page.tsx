@@ -1,7 +1,7 @@
 import { Suspense } from "react";
-import { cookies } from "next/headers";
-import { createClient } from "@/utils/supabase/server";
+import { createServerSupabase } from "@/utils/supabase/server";
 import { assessCase } from "@/lib/assessment/index.ts";
+import { isExtractionResult } from "@/lib/extraction.ts";
 import { toCaseFacts, todayInPakistan, type CaseRow, type ContactRow, type LawyerProfile, type MessageRow } from "@/lib/cases.ts";
 import { Card, LinkButton, Page } from "@/app/components/ui";
 import FamilyView from "./FamilyView";
@@ -23,7 +23,7 @@ export default function CasePage({ params }: PageProps<"/case/[id]">) {
 
 async function CaseLoader({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const supabase = createClient(await cookies());
+  const supabase = await createServerSupabase();
   const { data: auth } = await supabase.auth.getUser();
 
   // Row-level security returns nothing if this user may not see the case.
@@ -46,10 +46,10 @@ async function CaseLoader({ params }: { params: Promise<{ id: string }> }) {
     );
   }
 
-  const [{ data: profile }, { data: docs }, { data: activity }, { data: contact }, { data: lawyer }, { data: messages }] =
+  const [{ data: profile }, { data: docs }, { data: activity }, { data: contact }, { data: lawyer }, { data: messages }, { data: views }] =
     await Promise.all([
     supabase.from("profiles").select("role, phone").eq("id", auth.user.id).maybeSingle(),
-    supabase.from("documents").select("id, kind, storage_path").eq("case_id", id).order("created_at"),
+    supabase.from("documents").select("id, kind, storage_path, extracted").eq("case_id", id).order("created_at"),
     supabase.from("activity_log").select("id, user_id, action, created_at").eq("case_id", id).order("created_at"),
     // Row-level security returns the contact only to the family or the lawyer who took the case.
     supabase.from("case_contacts").select("*").eq("case_id", id).maybeSingle<ContactRow>(),
@@ -57,7 +57,11 @@ async function CaseLoader({ params }: { params: Promise<{ id: string }> }) {
       ? supabase.from("profiles").select("id, full_name, phone, organisation").eq("id", row.assigned_lawyer).maybeSingle<LawyerProfile>()
       : Promise.resolve({ data: null }),
     supabase.from("messages").select("id, from_family, body, created_at").eq("case_id", id).order("created_at").returns<MessageRow[]>(),
+    // Only the family can read the access log (database rule).
+    supabase.from("access_log").select("id, action, created_at").eq("case_id", id).order("created_at"),
   ]);
+  const firDoc = (docs ?? []).find((d) => d.kind === "fir" && isExtractionResult(d.extracted));
+  const ai = firDoc && isExtractionResult(firDoc.extracted) ? firDoc.extracted : null;
 
   const files = await Promise.all(
     (docs ?? []).map(async (d) => {
@@ -84,6 +88,7 @@ async function CaseLoader({ params }: { params: Promise<{ id: string }> }) {
         lawyerHasPhone={Boolean(profile.phone)}
         contact={contact}
         messages={messages ?? []}
+        ai={ai}
       />
     );
   }
@@ -95,6 +100,8 @@ async function CaseLoader({ params }: { params: Promise<{ id: string }> }) {
       activity={activity ?? []}
       lawyer={lawyer}
       messages={messages ?? []}
+      views={views ?? []}
+      summary={ai?.fir.allegationSummary ?? ""}
     />
   );
 }

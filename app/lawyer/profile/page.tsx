@@ -1,6 +1,5 @@
 import { Suspense } from "react";
-import { cookies } from "next/headers";
-import { createClient } from "@/utils/supabase/server";
+import { createServerSupabase } from "@/utils/supabase/server";
 import { Card, LinkButton, Page } from "@/app/components/ui";
 import ProfileForm from "./ProfileForm";
 
@@ -19,7 +18,7 @@ export default function ProfilePage() {
 }
 
 async function Profile() {
-  const supabase = createClient(await cookies());
+  const supabase = await createServerSupabase();
   const { data: auth } = await supabase.auth.getUser();
   const { data: p } = auth.user
     ? await supabase.from("profiles").select("role, full_name, phone, organisation").eq("id", auth.user.id).maybeSingle()
