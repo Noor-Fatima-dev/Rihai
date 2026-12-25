@@ -2,15 +2,17 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { createServerSupabase } from "@/utils/supabase/server";
 import { isExtractionResult } from "@/lib/extraction.ts";
-import { Page, Steps } from "@/app/components/ui";
+import { Page } from "@/app/components/ui";
+import { Steps } from "@/app/components/Steps";
+import { T } from "@/app/components/I18n";
 import ReviewClient from "./ReviewClient";
 
 export default function ReviewPage({ params }: PageProps<"/case/[id]/review">) {
   return (
     <Page>
-      <Steps current="Check" />
-      <h1 className="text-2xl font-bold">Check what we read</h1>
-      <Suspense fallback={<p className="mt-6 text-muted">Loading…</p>}>
+      <Steps current="check" />
+      <h1 className="text-2xl font-bold"><T k="review.title" /></h1>
+      <Suspense fallback={<p className="mt-6 text-muted"><T k="common.loading" /></p>}>
         <Review params={params} />
       </Suspense>
     </Page>

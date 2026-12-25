@@ -3,11 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
+import { useT } from "@/app/components/I18n";
 import { Button, Card, Notice } from "@/app/components/ui";
 
 /** The family's right to withdraw: removes the files first, then the case and everything linked to it. */
 export default function DeleteCase({ caseId, hasLawyer }: { caseId: string; hasLawyer: boolean }) {
   const router = useRouter();
+  const t = useT();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,23 +38,23 @@ export default function DeleteCase({ caseId, hasLawyer }: { caseId: string; hasL
 
   return (
     <Card className="border-red-200">
-      <h2 className="font-semibold">Delete this case</h2>
+      <h2 className="font-semibold">{t("del.title")}</h2>
       <p className="mt-1 text-sm text-muted">
-        This permanently removes the FIR, your details, the messages and the history.
-        {hasLawyer && " The lawyer will lose access to the case."} It cannot be undone.
+        {t("del.body")}
+        {hasLawyer && ` ${t("del.lawyer")}`} {t("del.undone")}
       </p>
       {!confirming ? (
         <Button variant="secondary" className="mt-3 !border-red-300 !text-red-800" onClick={() => setConfirming(true)}>
-          Delete my case and files
+          {t("del.btn")}
         </Button>
       ) : (
         <div className="mt-3 flex flex-col gap-2">
-          <Notice tone="red">Are you sure? Everything about this case will be deleted for good.</Notice>
+          <Notice tone="red">{t("del.sure")}</Notice>
           <div className="flex gap-2">
             <Button disabled={busy} onClick={remove} className="!bg-red-700 hover:!bg-red-800">
-              {busy ? "Deleting…" : "Yes, delete everything"}
+              {busy ? t("del.busy") : t("del.yes")}
             </Button>
-            <Button variant="secondary" disabled={busy} onClick={() => setConfirming(false)}>Cancel</Button>
+            <Button variant="secondary" disabled={busy} onClick={() => setConfirming(false)}>{t("del.cancel")}</Button>
           </div>
           {error && <Notice tone="red">{error}</Notice>}
         </div>

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import { expandSections } from "@/lib/assessment/offences.ts";
 import { agreementCounts, display, type Agreement, type ExtractionResult, type ReadField } from "@/lib/extraction.ts";
+import { useT } from "@/app/components/I18n";
+import Listen from "@/app/components/Listen";
 import { Badge, Button, Card, Notice, inputClass } from "@/app/components/ui";
 
 interface Props {
@@ -21,20 +23,26 @@ const startStation = (saved: string | null, r: ExtractionResult) => saved ?? dis
 const startSections = (saved: string[], r: ExtractionResult) => (saved.length > 0 ? saved : r.fir.sections).join(", ");
 
 function AgreeBadge({ a }: { a: Agreement }) {
-  if (a === "agree") return <Badge tone="green">Both readings agree</Badge>;
-  if (a === "disagree") return <Badge tone="amber">Readings differ</Badge>;
-  return <Badge tone="neutral">Read once</Badge>;
+  const t = useT();
+  if (a === "agree") return <Badge tone="green">{t("agree.agree")}</Badge>;
+  if (a === "disagree") return <Badge tone="amber">{t("agree.disagree")}</Badge>;
+  return <Badge tone="neutral">{t("agree.single")}</Badge>;
 }
 
 function Row({ label, field, agreement, alt }: { label: string; field: ReadField; agreement: Agreement; alt?: string }) {
+  const t = useT();
   return (
     <div>
       <dt className="flex flex-wrap items-center gap-2 text-sm text-muted">
         {label} <AgreeBadge a={agreement} />
       </dt>
-      <dd dir="auto" className="text-left">
-        {field.found ? display(field) : <span className="text-stone-400">Not found on the FIR</span>}
-        {alt && <span className="block text-sm text-amber-800">The other reading said: {alt}</span>}
+      <dd dir="auto" className="text-start">
+        {field.found ? display(field) : <span className="text-stone-400">{t("review.notFound")}</span>}
+        {alt && (
+          <span className="block text-sm text-amber-800">
+            {t("review.otherSaid")} <span dir="auto">{alt}</span>
+          </span>
+        )}
       </dd>
     </div>
   );
@@ -43,6 +51,7 @@ function Row({ label, field, agreement, alt }: { label: string; field: ReadField
 export default function ReviewClient(props: Props) {
   const { caseId, documentId, factSources } = props;
   const router = useRouter();
+  const t = useT();
   const started = useRef(false);
   const [result, setResult] = useState<ExtractionResult | null>(props.initialResult);
   const [error, setError] = useState<string | null>(null);
@@ -81,8 +90,8 @@ export default function ReviewClient(props: Props) {
   const reading = !result && !error;
   useEffect(() => {
     if (!reading) return;
-    const t = setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(timer);
   }, [reading]);
 
   async function confirm() {
@@ -103,7 +112,7 @@ export default function ReviewClient(props: Props) {
       .update({ police_station: station.trim() || null, sections, fact_sources: sources, status: "confirmed" })
       .eq("id", caseId);
     if (updateError) {
-      setError(`Could not save: ${updateError.message}`);
+      setError(updateError.message);
       setSaving(false);
       return;
     }
@@ -115,9 +124,11 @@ export default function ReviewClient(props: Props) {
     return (
       <Card className="mt-6 text-center">
         <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-brand-soft border-t-brand" aria-hidden />
-        <p className="mt-4 text-lg font-semibold">Reading the FIR…</p>
-        <p className="mt-1 text-muted">The AI reads it twice to catch mistakes. This usually takes 20 to 40 seconds. {seconds}s</p>
-        <p className="mt-3 text-sm text-muted">Please keep this page open. Nothing is saved until you confirm.</p>
+        <p className="mt-4 text-lg font-semibold">{t("review.reading")}</p>
+        <p className="mt-1 text-muted">
+          {t("review.readingSub")} {seconds}s
+        </p>
+        <p className="mt-3 text-sm text-muted">{t("review.keepOpen")}</p>
       </Card>
     );
   }
@@ -127,8 +138,8 @@ export default function ReviewClient(props: Props) {
       <div className="mt-6 flex flex-col gap-4">
         <Notice tone="red">{error}</Notice>
         <div className="flex flex-wrap gap-3">
-          <Button onClick={() => { setError(null); setSeconds(0); read(); }}>Try again</Button>
-          <Button variant="secondary" onClick={() => router.push(`/case/${caseId}/details`)}>Skip, enter by hand</Button>
+          <Button onClick={() => { setError(null); setSeconds(0); read(); }}>{t("review.retry")}</Button>
+          <Button variant="secondary" onClick={() => router.push(`/case/${caseId}/details`)}>{t("review.manual")}</Button>
         </div>
       </div>
     );
@@ -140,66 +151,63 @@ export default function ReviewClient(props: Props) {
 
   return (
     <div className="mt-6 flex flex-col gap-5">
-      <Notice tone="amber">
-        The computer read this from the FIR photo and <strong>can make mistakes</strong>, especially with
-        handwriting. Please check each item against the FIR. A lawyer will check it again.
-      </Notice>
+      <Notice tone="amber">{t("review.warn")}</Notice>
+      <div>
+        <Listen keys={["review.warn"]} />
+      </div>
 
       {fir.allegationSummary && (
         <Card className="border-sky-200 bg-sky-50">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-sky-900">What the FIR says, in one line</h2>
-          <p className="mt-2 text-lg">{fir.allegationSummary}</p>
-          <p className="mt-2 text-xs text-muted">
-            Written by AI from the FIR. It can be wrong: the FIR is the source. It describes an allegation
-            and does not say anyone is guilty. The AI is told to leave names out.
-          </p>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-sky-900">{t("review.oneLine")}</h2>
+          <p className="mt-2 text-lg" dir="ltr" lang="en">{fir.allegationSummary}</p>
+          <p className="mt-2 text-xs text-muted">{t("review.oneLineNote")}</p>
         </Card>
       )}
 
       <Card>
-        <h2 className="mb-3 font-semibold">What we read</h2>
+        <h2 className="mb-3 font-semibold">{t("review.read")}</h2>
         <dl className="grid gap-3 sm:grid-cols-2">
-          <Row label="FIR number" field={fir.firNumber} agreement={agreement.firNumber} alt={alternatives.firNumber} />
-          <Row label="FIR date" field={fir.firDate} agreement={agreement.firDate} alt={alternatives.firDate} />
-          <Row label="District" field={fir.district} agreement={agreement.district} alt={alternatives.district} />
+          <Row label={t("field.firNumber")} field={fir.firNumber} agreement={agreement.firNumber} alt={alternatives.firNumber} />
+          <Row label={t("field.firDate")} field={fir.firDate} agreement={agreement.firDate} alt={alternatives.firDate} />
+          <Row label={t("field.district")} field={fir.district} agreement={agreement.district} alt={alternatives.district} />
         </dl>
         <p className="mt-3 text-xs text-muted">
           {trace.passesSucceeded === trace.passesRequested
-            ? `Read ${trace.passesSucceeded} times independently. ${agreed} of ${total} fields matched.`
-            : "Only one reading finished, so nothing could be cross-checked."}
+            ? t("review.matched", { n: trace.passesSucceeded, a: agreed, b: total })
+            : t("review.onceOnly")}
         </p>
       </Card>
 
       <Card className="flex flex-col gap-4">
-        <h2 className="font-semibold">Confirm these two details</h2>
+        <h2 className="font-semibold">{t("review.confirmTitle")}</h2>
         <label className="flex flex-col gap-1.5">
-          <span className="flex flex-wrap items-center gap-2 font-medium">Police station <AgreeBadge a={agreement.policeStation} /></span>
+          <span className="flex flex-wrap items-center gap-2 font-medium">{t("review.station")} <AgreeBadge a={agreement.policeStation} /></span>
           <input dir="auto" value={station} onChange={(e) => setStation(e.target.value)} className={inputClass} />
           {alternatives.policeStation && (
-            <button type="button" className="self-start text-left text-sm text-amber-800 underline" onClick={() => setStation(alternatives.policeStation === "not found" ? "" : alternatives.policeStation!)}>
-              The other reading said: <span dir="auto">{alternatives.policeStation}</span>. Use that instead.
+            <button type="button" className="self-start text-start text-sm text-amber-800 underline" onClick={() => setStation(alternatives.policeStation === "not found" ? "" : alternatives.policeStation!)}>
+              {t("review.otherSaid")} <span dir="auto">{alternatives.policeStation}</span> {t("review.useThat")}
             </button>
           )}
         </label>
         <label className="flex flex-col gap-1.5">
-          <span className="flex flex-wrap items-center gap-2 font-medium">Offence sections <AgreeBadge a={agreement.sections} /></span>
+          <span className="flex flex-wrap items-center gap-2 font-medium">{t("review.sections")} <AgreeBadge a={agreement.sections} /></span>
           <input dir="auto" value={sectionsText} onChange={(e) => setSectionsText(e.target.value)} className={inputClass} />
           {alternatives.sections && (
-            <button type="button" className="self-start text-left text-sm text-amber-800 underline" onClick={() => setSectionsText(alternatives.sections === "not found" ? "" : alternatives.sections!)}>
-              The other reading said: <span dir="auto">{alternatives.sections}</span>. Use that instead.
+            <button type="button" className="self-start text-start text-sm text-amber-800 underline" onClick={() => setSectionsText(alternatives.sections === "not found" ? "" : alternatives.sections!)}>
+              {t("review.otherSaid")} <span dir="auto">{alternatives.sections}</span> {t("review.useThat")}
             </button>
           )}
-          <span className="text-sm text-muted">Separate with commas. Write PPC if the FIR names it.</span>
+          <span className="text-sm text-muted">{t("review.sectionsHint")}</span>
         </label>
         {parsedSections.length > 0 && (
           <ul className="rounded-lg bg-stone-50 p-3 text-sm text-muted">
             {parsedSections.map((s) => {
-              const read = expandSections(s);
-              const understood = read.length > 0 && read.every((r) => r.startsWith("PPC "));
+              const parsed = expandSections(s);
+              const understood = parsed.length > 0 && parsed.every((r) => r.startsWith("PPC "));
               return (
                 <li key={s}>
                   <span dir="auto">{s}</span> →{" "}
-                  {understood ? <strong className="text-foreground">{read.join(", ")}</strong> : <span className="text-amber-800">act not stated (a lawyer will check)</span>}
+                  {understood ? <strong dir="ltr" className="text-foreground">{parsed.join(", ")}</strong> : <span className="text-amber-800">{t("review.actNotStated")}</span>}
                 </li>
               );
             })}
@@ -210,8 +218,8 @@ export default function ReviewClient(props: Props) {
       {error && <Notice tone="red">{error}</Notice>}
 
       <div className="flex flex-wrap gap-3">
-        <Button onClick={confirm} disabled={saving}>{saving ? "Saving…" : "Confirm and continue"}</Button>
-        <Button variant="secondary" onClick={() => router.push(`/case/${caseId}/details`)}>Skip</Button>
+        <Button onClick={confirm} disabled={saving}>{saving ? t("common.saving") : t("review.confirm")}</Button>
+        <Button variant="secondary" onClick={() => router.push(`/case/${caseId}/details`)}>{t("review.skip")}</Button>
       </div>
     </div>
   );

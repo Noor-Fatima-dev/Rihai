@@ -4,12 +4,27 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import { text } from "@/lib/forms.ts";
-import { CONSENT_VERSION } from "@/lib/consent.ts";
 import { normalisePkPhone } from "@/lib/phone.ts";
+import { CONSENT_VERSION } from "@/lib/consent.ts";
+import type { Key } from "@/lib/i18n/strings.ts";
+import { useT } from "@/app/components/I18n";
+import Listen from "@/app/components/Listen";
 import { Button, Card, Choice, Notice, inputClass } from "@/app/components/ui";
+
+const RELATIONSHIPS = [
+  ["Mother", "rel.0"],
+  ["Father", "rel.1"],
+  ["Wife or husband", "rel.2"],
+  ["Son or daughter", "rel.3"],
+  ["Brother or sister", "rel.4"],
+  ["Other relative", "rel.5"],
+  ["Friend", "rel.6"],
+  ["Volunteer or NGO worker", "rel.7"],
+] as const satisfies readonly (readonly [string, Key])[];
 
 export default function CaseForm({ aiOnFreeTier }: { aiOnFreeTier: boolean }) {
   const router = useRouter();
+  const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -22,15 +37,15 @@ export default function CaseForm({ aiOnFreeTier }: { aiOnFreeTier: boolean }) {
       const form = new FormData(event.currentTarget);
       const supabase = createClient();
 
+      const phone = normalisePkPhone(String(form.get("phone") ?? ""));
+      if (!phone) throw new Error(t("new.err.phone"));
+
       // Families don't need an account: sign in anonymously if not signed in.
       const { data: current } = await supabase.auth.getUser();
       if (!current.user) {
         const { error: signInError } = await supabase.auth.signInAnonymously();
-        if (signInError) throw new Error(`Could not start a session: ${signInError.message}`);
+        if (signInError) throw new Error(signInError.message);
       }
-
-      const phone = normalisePkPhone(String(form.get("phone") ?? ""));
-      if (!phone) throw new Error("Please enter a valid Pakistani phone number, for example 0300 1234567.");
 
       const aiConsent = form.get("consent_ai") === "on";
       const now = new Date().toISOString();
@@ -44,7 +59,7 @@ export default function CaseForm({ aiOnFreeTier }: { aiOnFreeTier: boolean }) {
         })
         .select("id, tracking_code")
         .single();
-      if (insertError) throw new Error(`Could not save the case: ${insertError.message}`);
+      if (insertError) throw new Error(insertError.message);
 
       const { error: contactError } = await supabase.from("case_contacts").insert({
         case_id: created.id,
@@ -55,7 +70,7 @@ export default function CaseForm({ aiOnFreeTier }: { aiOnFreeTier: boolean }) {
         contact_language: text(form.get("contact_language")),
         best_time: text(form.get("best_time")),
       });
-      if (contactError) throw new Error(`Could not save your contact details: ${contactError.message}`);
+      if (contactError) throw new Error(contactError.message);
 
       const file = form.get("fir");
       const hasFile = file instanceof File && file.size > 0;
@@ -65,11 +80,11 @@ export default function CaseForm({ aiOnFreeTier }: { aiOnFreeTier: boolean }) {
         const { error: uploadError } = await supabase.storage
           .from("case-documents")
           .upload(path, file, { contentType: file.type });
-        if (uploadError) throw new Error(`The FIR upload failed: ${uploadError.message}`);
+        if (uploadError) throw new Error(uploadError.message);
         const { error: docError } = await supabase
           .from("documents")
           .insert({ case_id: created.id, storage_path: path, kind: "fir" });
-        if (docError) throw new Error(`The FIR could not be recorded: ${docError.message}`);
+        if (docError) throw new Error(docError.message);
       }
 
       // With AI consent and a FIR, check what was read; otherwise go straight to the questions.
@@ -82,18 +97,22 @@ export default function CaseForm({ aiOnFreeTier }: { aiOnFreeTier: boolean }) {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-5">
+      <div>
+        <Listen keys={["new.intro"]} />
+      </div>
+
       <Card className="flex flex-col gap-5">
         <label className="flex flex-col gap-1.5">
-          <span className="font-semibold">Name of the person in custody *</span>
+          <span className="font-semibold">{t("new.name")}</span>
           <input name="person_name" required className={inputClass} dir="auto" />
         </label>
 
         <div>
-          <span className="font-semibold">Photo or PDF of the FIR</span>
+          <span className="font-semibold">{t("new.fir")}</span>
           <label className="mt-1.5 flex cursor-pointer flex-col items-center gap-1 rounded-lg border-2 border-dashed border-line bg-stone-50 px-4 py-8 text-center hover:border-brand">
             <span className="text-3xl" aria-hidden>📄</span>
-            <span className="font-medium text-brand">{fileName ?? "Tap to choose or take a photo"}</span>
-            <span className="text-sm text-muted">JPG, PNG or PDF, up to 10 MB</span>
+            <span className="font-medium text-brand">{fileName ?? t("new.tap")}</span>
+            <span className="text-sm text-muted">{t("new.fileHint")}</span>
             <input
               name="fir"
               type="file"
@@ -108,79 +127,64 @@ export default function CaseForm({ aiOnFreeTier }: { aiOnFreeTier: boolean }) {
 
       <Card className="flex flex-col gap-5">
         <div>
-          <h2 className="font-semibold">How can a lawyer reach you?</h2>
-          <p className="text-sm text-muted">
-            Only the lawyer who takes the case will see this. You also get a case code to open the
-            case again later.
-          </p>
+          <h2 className="font-semibold">{t("new.contact.title")}</h2>
+          <p className="text-sm text-muted">{t("new.contact.hint")}</p>
         </div>
         <label className="flex flex-col gap-1.5">
-          <span className="font-semibold">Your name *</span>
+          <span className="font-semibold">{t("new.yourName")}</span>
           <input name="contact_name" required className={inputClass} dir="auto" autoComplete="name" />
         </label>
         <label className="flex flex-col gap-1.5">
-          <span className="font-semibold">Your relationship to the person</span>
+          <span className="font-semibold">{t("new.relationship")}</span>
           <select name="relationship" defaultValue="" className={inputClass}>
-            <option value="">Choose…</option>
-            {["Mother", "Father", "Wife or husband", "Son or daughter", "Brother or sister", "Other relative", "Friend", "Volunteer or NGO worker"].map((r) => (
-              <option key={r}>{r}</option>
+            <option value="">{t("new.choose")}</option>
+            {RELATIONSHIPS.map(([value, key]) => (
+              <option key={value} value={value}>
+                {t(key)}
+              </option>
             ))}
           </select>
         </label>
         <label className="flex flex-col gap-1.5">
-          <span className="font-semibold">Phone number *</span>
-          <input name="phone" type="tel" required placeholder="0300 1234567" className={inputClass} autoComplete="tel" />
-          <span className="text-sm text-muted">A number the lawyer can call or message.</span>
+          <span className="font-semibold">{t("new.phone")}</span>
+          <input name="phone" type="tel" required placeholder="0300 1234567" className={inputClass} autoComplete="tel" dir="ltr" />
+          <span className="text-sm text-muted">{t("new.phoneHint")}</span>
         </label>
         <Choice
           name="preferred_channel"
-          label="How should the lawyer contact you?"
+          label={t("new.channel")}
           defaultValue="either"
-          options={[["call", "Phone call"], ["whatsapp", "WhatsApp"], ["either", "Either"]]}
+          options={[["call", t("chan.call")], ["whatsapp", t("chan.whatsapp")], ["either", t("chan.either")]]}
         />
         <Choice
           name="contact_language"
-          label="Which language do you prefer?"
+          label={t("new.lang")}
           defaultValue="ur"
-          options={[["ur", "Urdu"], ["pa", "Punjabi"], ["en", "English"]]}
+          options={[["ur", t("lang.ur")], ["pa", t("lang.pa")], ["en", t("lang.en")]]}
         />
         <label className="flex flex-col gap-1.5">
-          <span className="font-semibold">Best time to call</span>
-          <input name="best_time" placeholder="e.g. after 5 pm" className={inputClass} />
+          <span className="font-semibold">{t("new.bestTime")}</span>
+          <input name="best_time" placeholder={t("new.bestTimePh")} className={inputClass} dir="auto" />
         </label>
       </Card>
 
       <Card className="flex flex-col gap-3">
-        <h2 className="font-semibold">Your permission</h2>
+        <h2 className="font-semibold">{t("new.perm.title")}</h2>
         <label className="flex items-start gap-3">
           <input name="consent" type="checkbox" required className="mt-1.5 h-4 w-4 accent-[#0f5c4d]" />
-          <span>
-            Rihai may store these details and the FIR, and share them with legal aid lawyers to help
-            this person. <span className="text-muted">(required)</span>
-          </span>
+          <span>{t("new.consentStore")}</span>
         </label>
         <label className="flex items-start gap-3">
           <input name="consent_ai" type="checkbox" className="mt-1.5 h-4 w-4 accent-[#0f5c4d]" />
-          <span>
-            The FIR photo may be sent to Google&apos;s Gemini AI to be read automatically.{" "}
-            <span className="text-muted">
-              (optional. If you do not agree, you will type the details yourself.)
-            </span>
-          </span>
+          <span>{t("new.consentAi")}</span>
         </label>
-        {aiOnFreeTier && (
-          <Notice tone="amber">
-            <strong>Test version.</strong> This version uses Google&apos;s free AI service, where Google
-            may use what is sent to improve its products and its staff may read it. Please upload only
-            sample documents, not a real family&apos;s FIR.
-          </Notice>
-        )}
+        {aiOnFreeTier && <Notice tone="amber">{t("new.freeTier")}</Notice>}
       </Card>
 
       {error && <Notice tone="red">{error}</Notice>}
 
       <Button type="submit" disabled={saving}>
-        {saving ? "Saving…" : "Continue"}
+        {saving ? t("common.saving") : t("new.continue")}
       </Button>
     </form>
   );

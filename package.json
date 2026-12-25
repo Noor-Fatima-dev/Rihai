@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --no-warnings --test \"lib/**/*.test.ts\""
+    "test": "node --experimental-strip-types --no-warnings --test \"lib/**/*.test.ts\"",
+    "audio": "node --experimental-strip-types --no-warnings scripts/generate-audio.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

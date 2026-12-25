@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DirSync, LangToggle, T } from "@/app/components/I18n";
 import { Geist, Geist_Mono, Noto_Naskh_Arabic } from "next/font/google";
 import "./globals.css";
 
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} ${notoUrdu.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
+        <DirSync />
         <header className="border-b border-line bg-white/70 backdrop-blur">
           <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-3">
             <Link href="/" className="flex shrink-0 items-baseline gap-2">
@@ -37,17 +39,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <span lang="ur" className="text-lg text-muted">رہائی</span>
             </Link>
             <nav className="flex items-center gap-3 whitespace-nowrap text-sm font-medium sm:gap-4">
-              <Link href="/case/new" className="text-brand hover:underline">Submit<span className="hidden sm:inline"> a case</span></Link>
-              <Link href="/track" className="text-muted hover:text-brand">My case</Link>
-              <Link href="/lawyer" className="text-muted hover:text-brand">Lawyers</Link>
+              <Link href="/case/new" className="text-brand hover:underline"><T k="nav.submit" /></Link>
+              <Link href="/track" className="text-muted hover:text-brand"><T k="nav.myCase" /></Link>
+              <Link href="/lawyer" className="text-muted hover:text-brand"><T k="nav.lawyers" /></Link>
+              <LangToggle />
             </nav>
           </div>
         </header>
         <div className="flex flex-1 flex-col">{children}</div>
         <footer className="border-t border-line px-4 py-4 text-center text-xs text-muted">
-          Rihai helps people understand their case. It is not legal advice, does not decide guilt and
-          cannot promise release. A lawyer reviews every case.{" "}
-          <Link href="/how-it-works" className="font-medium text-brand underline">How we use AI and your data</Link>
+          <T k="footer.note" />{" "}
+          <Link href="/how-it-works" className="font-medium text-brand underline"><T k="footer.link" /></Link>
         </footer>
       </body>
     </html>

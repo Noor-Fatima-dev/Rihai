@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { useT } from "@/app/components/I18n";
 
 export default function CopyCode({ code }: { code: string }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -15,7 +17,7 @@ export default function CopyCode({ code }: { code: string }) {
           setTimeout(() => setCopied(false), 2000);
         }}
       >
-        {copied ? "Copied" : "Copy"}
+        {copied ? t("sum.copied") : t("sum.copy")}
       </button>
     </div>
   );

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { createServerSupabase } from "@/utils/supabase/server";
 import { STATUS_LABEL } from "@/lib/cases.ts";
 import { Badge, Card, Notice, Page } from "@/app/components/ui";
+import { T } from "@/app/components/I18n";
 import ClaimForm from "./ClaimForm";
 
 export default function TrackPage({ searchParams }: PageProps<"/track">) {
@@ -11,9 +12,9 @@ export default function TrackPage({ searchParams }: PageProps<"/track">) {
       <Suspense fallback={null}>
         <DeletedNotice searchParams={searchParams} />
       </Suspense>
-      <h1 className="text-2xl font-bold">Open my case</h1>
+      <h1 className="text-2xl font-bold"><T k="track.title" /></h1>
       <p className="mt-1 mb-5 text-muted">
-        Enter the case code you were given and the phone number you used when you submitted it.
+        <T k="track.intro" />
       </p>
       <Card>
         <ClaimForm />
@@ -38,7 +39,7 @@ async function MyCases() {
 
   return (
     <section className="mt-8">
-      <h2 className="font-semibold">Cases on this device</h2>
+      <h2 className="font-semibold"><T k="track.onDevice" /></h2>
       <ul className="mt-3 flex flex-col gap-2">
         {cases.map((c) => (
           <li key={c.id}>
@@ -60,7 +61,7 @@ async function DeletedNotice({ searchParams }: { searchParams: Promise<{ deleted
   if ((await searchParams).deleted !== "1") return null;
   return (
     <div className="mb-5">
-      <Notice tone="blue">Your case, files and messages have been permanently deleted.</Notice>
+      <Notice tone="blue"><T k="track.deleted" /></Notice>
     </div>
   );
 }

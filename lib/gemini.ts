@@ -18,10 +18,14 @@ export async function generateJson(opts: {
   base64: string;
   /** Different values give independent readings of the same page. */
   temperature?: number;
+  /** Use a different model than GEMINI_MODEL (for example a faster one for voice). */
+  model?: string;
+  /** Reasoning effort; null leaves it at the model's default. Defaults to "minimal". */
+  thinkingLevel?: string | null;
 }): Promise<string> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error("GEMINI_API_KEY is not set.");
-  const model = geminiModel();
+  const model = opts.model ?? geminiModel();
 
   const body = JSON.stringify({
     contents: [
@@ -31,7 +35,7 @@ export async function generateJson(opts: {
       responseMimeType: "application/json",
       responseSchema: opts.schema,
       temperature: opts.temperature ?? 0,
-      thinkingConfig: { thinkingLevel: "minimal" },
+      ...(opts.thinkingLevel === null ? {} : { thinkingConfig: { thinkingLevel: opts.thinkingLevel ?? "minimal" } }),
     },
   });
 

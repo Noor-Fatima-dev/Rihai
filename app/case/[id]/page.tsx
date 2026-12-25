@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { createServerSupabase } from "@/utils/supabase/server";
+import { getLang } from "@/lib/i18n/server";
 import { assessCase } from "@/lib/assessment/index.ts";
 import { isExtractionResult } from "@/lib/extraction.ts";
 import { toCaseFacts, todayInPakistan, type CaseRow, type ContactRow, type LawyerProfile, type MessageRow } from "@/lib/cases.ts";
@@ -94,6 +95,7 @@ async function CaseLoader({ params }: { params: Promise<{ id: string }> }) {
   }
   return (
     <FamilyView
+      lang={await getLang()}
       row={row}
       assessment={assessment}
       files={files}

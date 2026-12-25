@@ -1,13 +1,17 @@
-import { Page, Steps } from "@/app/components/ui";
+import { Page } from "@/app/components/ui";
+import { Steps } from "@/app/components/Steps";
+import { T } from "@/app/components/I18n";
 import CaseForm from "./CaseForm";
 
 export default function NewCasePage() {
   return (
     <Page>
-      <Steps current="FIR" />
-      <h1 className="text-2xl font-bold">Start with the FIR</h1>
+      <Steps current="fir" />
+      <h1 className="text-2xl font-bold">
+        <T k="new.title" />
+      </h1>
       <p className="mt-1 mb-6 text-muted">
-        A photo of the FIR is enough to begin. You will check everything we read before it is saved.
+        <T k="new.intro" />
       </p>
       <CaseForm aiOnFreeTier={process.env.GEMINI_PAID !== "true"} />
     </Page>

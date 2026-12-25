@@ -5,14 +5,21 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import { splitSections, text, tri, triValue } from "@/lib/forms.ts";
 import type { CaseRow } from "@/lib/cases.ts";
-import { Button, Card, Choice, Notice, YES_NO_UNKNOWN, inputClass } from "@/app/components/ui";
+import type { Key } from "@/lib/i18n/strings.ts";
+import { useT } from "@/app/components/I18n";
+import Listen from "@/app/components/Listen";
+import VoiceAnswer from "@/app/components/VoiceAnswer";
+import { Button, Card, Choice, Notice, inputClass } from "@/app/components/ui";
 
 export default function DetailsForm({ row }: { row: CaseRow }) {
   const router = useRouter();
+  const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // If the FIR was not read, the police station and sections are asked here.
   const askFir = row.sections.length === 0;
+  // Speaking sends audio to an AI service, so it needs the family's AI consent.
+  const canSpeak = Boolean(row.consent_ai_at);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -47,7 +54,7 @@ export default function DetailsForm({ row }: { row: CaseRow }) {
       .update({ ...answers, fact_sources: sources, status: "confirmed" })
       .eq("id", row.id);
     if (updateError) {
-      setError(`Could not save: ${updateError.message}`);
+      setError(`${updateError.message}`);
       setSaving(false);
       return;
     }
@@ -55,71 +62,123 @@ export default function DetailsForm({ row }: { row: CaseRow }) {
     router.refresh();
   }
 
+  const yesNo: [string, string][] = [
+    ["yes", t("yes")],
+    ["no", t("no")],
+    ["", t("unknown")],
+  ];
+
+  /** Listen and Speak buttons for a question. */
+  const tools = (keys: Key[], voice?: React.ComponentProps<typeof VoiceAnswer>) => (
+    <div className="flex flex-col items-start gap-2">
+      <div className="flex flex-wrap gap-2">
+        <Listen keys={keys} />
+        {voice && canSpeak && <VoiceAnswer {...voice} />}
+      </div>
+    </div>
+  );
+
+  const triQuestion = (name: string, key: Key, value: boolean | null) => (
+    <Choice
+      name={name}
+      label={t(key)}
+      options={yesNo}
+      defaultValue={triValue(value)}
+      extra={tools([key], { caseId: row.id, name, kind: "tri", questionKey: key })}
+    />
+  );
+
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <Listen keys={["details.intro"]} />
+        {canSpeak && <span className="text-sm text-muted">{t("voice.hint")}</span>}
+      </div>
+
       {askFir && (
         <Card className="flex flex-col gap-4">
-          <h2 className="font-semibold">From the FIR</h2>
+          <h2 className="font-semibold">{t("details.fromFir")}</h2>
           <label className="flex flex-col gap-1.5">
-            <span className="font-medium">Police station</span>
+            <span className="font-medium">{t("review.station")}</span>
             <input name="police_station" defaultValue={row.police_station ?? ""} className={inputClass} dir="auto" />
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="font-medium">Offence sections</span>
-            <input name="sections" placeholder="e.g. 302/34 PPC, 324 PPC" className={inputClass} dir="auto" />
-            <span className="text-sm text-muted">As written on the FIR. Separate with commas.</span>
+            <span className="font-medium">{t("review.sections")}</span>
+            <input name="sections" placeholder={t("details.sectionsPh")} className={inputClass} dir="auto" />
+            <span className="text-sm text-muted">{t("details.sectionsHint")}</span>
           </label>
         </Card>
       )}
 
       <Card className="flex flex-col gap-5">
-        <h2 className="font-semibold">The arrest</h2>
-        <label className="flex flex-col gap-1.5">
-          <span className="font-medium">Date of arrest</span>
-          <input name="arrest_date" type="date" defaultValue={row.arrest_date ?? ""} className={inputClass} />
-          <span className="text-sm text-muted">
-            This is not the FIR date. It decides how long the person has been in custody.
-          </span>
-        </label>
-        <Choice name="in_custody" label="Is the person still in custody?" options={YES_NO_UNKNOWN} defaultValue={triValue(row.in_custody)} />
+        <h2 className="font-semibold">{t("details.arrest")}</h2>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="arrest_date" className="font-semibold">{t("q.arrestDate")}</label>
+          <p className="text-sm text-muted">{t("q.arrestDateHint")}</p>
+          {tools(["q.arrestDate", "q.arrestDateHint"], { caseId: row.id, name: "arrest_date", kind: "date", questionKey: "q.arrestDate" })}
+          <input id="arrest_date" name="arrest_date" type="date" defaultValue={row.arrest_date ?? ""} className={inputClass} />
+        </div>
+        {triQuestion("in_custody", "q.custody", row.in_custody)}
         <Choice
           name="bail_status"
-          label="Has bail been decided?"
+          label={t("q.bail")}
           defaultValue={row.bail_status ?? ""}
           options={[
-            ["none", "No bail granted"],
-            ["granted_surety_unpaid", "Granted, but surety not arranged"],
-            ["released", "Released on bail"],
-            ["", "Don't know"],
+            ["none", t("bail.none")],
+            ["granted_surety_unpaid", t("bail.granted")],
+            ["released", t("bail.released")],
+            ["", t("unknown")],
           ]}
+          extra={tools(["q.bail", "bail.none", "bail.granted", "bail.released"], {
+            caseId: row.id,
+            name: "bail_status",
+            kind: "choice",
+            questionKey: "q.bail",
+            options: [
+              { value: "none", labelKey: "bail.none" },
+              { value: "granted_surety_unpaid", labelKey: "bail.granted" },
+              { value: "released", labelKey: "bail.released" },
+            ],
+          })}
         />
-        <Choice name="trial_concluded" label="Has the trial ended?" options={YES_NO_UNKNOWN} defaultValue={triValue(row.trial_concluded)} />
+        {triQuestion("trial_concluded", "q.trial", row.trial_concluded)}
       </Card>
 
       <Card className="flex flex-col gap-5">
-        <h2 className="font-semibold">The person</h2>
+        <h2 className="font-semibold">{t("details.person")}</h2>
         <Choice
           name="sex"
-          label="Sex"
+          label={t("q.sex")}
           defaultValue={row.sex ?? ""}
           options={[
-            ["male", "Male"],
-            ["female", "Female"],
-            ["", "Don't know"],
+            ["male", t("sex.male")],
+            ["female", t("sex.female")],
+            ["", t("unknown")],
           ]}
+          extra={tools(["q.sex"], {
+            caseId: row.id,
+            name: "sex",
+            kind: "choice",
+            questionKey: "q.sex",
+            options: [
+              { value: "male", labelKey: "sex.male" },
+              { value: "female", labelKey: "sex.female" },
+            ],
+          })}
         />
-        <label className="flex flex-col gap-1.5">
-          <span className="font-semibold">Age</span>
-          <input name="age" type="number" min={0} max={120} defaultValue={row.age ?? ""} className={`${inputClass} max-w-32`} />
-        </label>
-        <Choice name="sick_or_infirm" label="Seriously sick or infirm?" options={YES_NO_UNKNOWN} defaultValue={triValue(row.sick_or_infirm)} />
-        <Choice name="has_lawyer" label="Does the person already have a lawyer?" options={YES_NO_UNKNOWN} defaultValue={triValue(row.has_lawyer)} />
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="age" className="font-semibold">{t("q.age")}</label>
+          {tools(["q.age"], { caseId: row.id, name: "age", kind: "number", questionKey: "q.age" })}
+          <input id="age" name="age" type="number" min={0} max={120} defaultValue={row.age ?? ""} className={`${inputClass} max-w-32`} />
+        </div>
+        {triQuestion("sick_or_infirm", "q.sick", row.sick_or_infirm)}
+        {triQuestion("has_lawyer", "q.lawyer", row.has_lawyer)}
       </Card>
 
       {error && <Notice tone="red">{error}</Notice>}
 
       <Button type="submit" disabled={saving}>
-        {saving ? "Saving…" : "See the summary"}
+        {saving ? t("common.saving") : t("details.submit")}
       </Button>
     </form>
   );

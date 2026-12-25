@@ -45,31 +45,6 @@ export function Notice({ tone = "amber", children }: { tone?: "amber" | "red" | 
   return <div className={`rounded-lg border p-3 text-sm ${style[tone]}`}>{children}</div>;
 }
 
-const STEPS = ["FIR", "Check", "Details", "Summary"] as const;
-export type FamilyStep = (typeof STEPS)[number];
-
-/** Progress through the family flow. */
-export function Steps({ current }: { current: FamilyStep }) {
-  const at = STEPS.indexOf(current);
-  return (
-    <ol className="mb-6 flex items-center gap-2 text-sm" aria-label="Progress">
-      {STEPS.map((label, i) => (
-        <li key={label} className="flex flex-1 items-center gap-2" aria-current={i === at ? "step" : undefined}>
-          <span
-            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-              i < at ? "bg-brand text-white" : i === at ? "border-2 border-brand text-brand" : "border border-line text-muted"
-            }`}
-          >
-            {i < at ? "✓" : i + 1}
-          </span>
-          <span className={i === at ? "font-semibold" : "text-muted"}>{label}</span>
-          {i < STEPS.length - 1 && <span className="h-px flex-1 bg-line" />}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 export const inputClass =
   "w-full rounded-lg border border-line bg-white px-3 py-2.5 focus:border-brand";
 
@@ -80,17 +55,21 @@ export function Choice({
   hint,
   options,
   defaultValue = "",
+  extra,
 }: {
   name: string;
   label: string;
   hint?: string;
   options: [value: string, text: string][];
   defaultValue?: string;
+  /** Buttons shown under the question, such as Listen and Speak. */
+  extra?: ReactNode;
 }) {
   return (
     <fieldset>
       <legend className="font-semibold">{label}</legend>
       {hint && <p className="text-sm text-muted">{hint}</p>}
+      {extra && <div className="mt-2 flex flex-col items-start gap-2">{extra}</div>}
       <div className="mt-2 flex flex-wrap gap-2">
         {options.map(([value, text]) => (
           <label key={value} className="cursor-pointer">
