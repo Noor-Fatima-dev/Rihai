@@ -68,15 +68,37 @@ export default function LawyerView({ row, assessment, files, activity, lawyerId,
             <span className="text-sm text-muted">{CATEGORY_LABEL[assessment.category]}</span>
           </div>
         </div>
-        <LawyerActions
-          caseId={row.id}
-          lawyerId={lawyerId}
-          unassigned={row.assigned_lawyer === null}
-          mine={mine}
-          status={row.status}
-          hasPhone={lawyerHasPhone}
-        />
+        {row.assigned_lawyer !== null && (
+          <LawyerActions
+            caseId={row.id}
+            lawyerId={lawyerId}
+            unassigned={false}
+            mine={mine}
+            status={row.status}
+            hasPhone={lawyerHasPhone}
+          />
+        )}
       </div>
+
+      {row.assigned_lawyer === null && (
+        <Card className="mt-4 border-amber-300 bg-amber-50">
+          <h2 className="font-semibold">This case is waiting for a lawyer</h2>
+          <p className="mt-1 text-sm">
+            Review the FIR and the facts below. When you are ready, take the case: the family is told a lawyer
+            has accepted, and you get their contact details and a message thread.
+          </p>
+          <div className="mt-3">
+            <LawyerActions
+              caseId={row.id}
+              lawyerId={lawyerId}
+              unassigned
+              mine={false}
+              status={row.status}
+              hasPhone={lawyerHasPhone}
+            />
+          </div>
+        </Card>
+      )}
 
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-2">
         <Card>
@@ -130,16 +152,7 @@ export default function LawyerView({ row, assessment, files, activity, lawyerId,
           {contact ? <ContactCard contact={contact} /> : <Notice tone="amber">No contact details were saved for this case.</Notice>}
           <MessageThread caseId={row.id} messages={messages} asFamily={false} enabled />
         </div>
-      ) : (
-        row.assigned_lawyer === null && (
-          <div className="mt-4">
-            <Notice tone="blue">
-              The family&apos;s contact details are shown once you take this case. Taking it tells the
-              family a lawyer has accepted.
-            </Notice>
-          </div>
-        )
-      )}
+      ) : null}
 
       {ai && (
         <Card className="mt-4 border-sky-200">

@@ -20,7 +20,15 @@ export function LinkButton({ variant = "primary", className = "", ...rest }: Com
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-xl border border-line bg-white p-5 shadow-sm ${className}`}>{children}</section>;
+  // A caller's own background or border colour replaces the default; otherwise
+  // both utilities are on the element and the stylesheet order decides.
+  const ownBg = /(^|\s)!?bg-/.test(className);
+  const ownBorder = /(^|\s)!?border-(amber|sky|emerald|red|stone|brand|white|line)/.test(className);
+  return (
+    <section className={`rounded-xl border ${ownBorder ? "" : "border-line"} ${ownBg ? "" : "bg-white"} p-5 shadow-sm ${className}`}>
+      {children}
+    </section>
+  );
 }
 
 const TONE = {
