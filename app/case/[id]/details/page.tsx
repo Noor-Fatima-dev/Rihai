@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { createServerSupabase } from "@/utils/supabase/server";
@@ -6,6 +7,8 @@ import { Page } from "@/app/components/ui";
 import { Steps } from "@/app/components/Steps";
 import { T } from "@/app/components/I18n";
 import DetailsForm from "./DetailsForm";
+
+export const metadata: Metadata = { title: "A few questions" };
 
 export default function DetailsPage({ params }: PageProps<"/case/[id]/details">) {
   return (

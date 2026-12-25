@@ -18,14 +18,17 @@
 //   offence punishable with death, unless an exception applies.
 
 import { FIELD_LABEL } from "./labels.ts";
+import { REFERENCES, type ReferenceId } from "./references.ts";
 import { expandSections, lookupSection } from "./offences.ts";
 import type {
+  AppliedReference,
   Assessment,
   BailCategory,
   CaseFacts,
   MaxPunishment,
   OffenceInfo,
   PriorityLevel,
+  RecognisedOffence,
   Reason,
 } from "./types.ts";
 
@@ -319,7 +322,44 @@ export function assessCase(facts: CaseFacts, asOf: string): Assessment {
     daysInCustody,
     statutoryLimitDays,
     priority: { level: priority.level, score: priority.score, reasons: priority.reasons },
+    legalBasis: legalBasisFor(category, facts),
+    offences: known.map(
+      (o): RecognisedOffence => ({ section: o.section, title: o.title, bailable: o.bailable, maxPunishment: o.maxPunishment, reviewedByLawyer: o.reviewedByLawyer }),
+    ),
   };
+}
+
+/**
+ * The provisions behind a result, from the curated table only. This is the
+ * "legal reference check": it lists exactly what the rules engine relied on so
+ * a lawyer can verify each one, instead of trusting a description.
+ */
+export function legalBasisFor(category: BailCategory, facts: CaseFacts): AppliedReference[] {
+  const ids: ReferenceId[] = [];
+  switch (category) {
+    case "BAIL_GRANTED_SURETY_UNPAID":
+      ids.push("CRPC_498");
+      break;
+    case "BAILABLE":
+      ids.push("CRPC_496");
+      break;
+    case "STATUTORY_DELAY":
+      ids.push("CRPC_497_1_THIRD_PROVISO");
+      break;
+    case "NON_BAILABLE_ORDINARY":
+      ids.push("CRPC_497_1");
+      break;
+    case "PROHIBITORY_CONCESSION":
+      ids.push("CRPC_497_1", "CRPC_497_1_FIRST_PROVISO");
+      break;
+    case "PROHIBITORY":
+      ids.push("CRPC_497_1", "CRPC_497_2");
+      break;
+    default:
+      break; // needs information / not applicable: nothing was applied
+  }
+  if (category !== "NOT_APPLICABLE" && facts.age !== null && facts.age < 18) ids.push("JJSA_2018");
+  return ids.map((id): AppliedReference => ({ ...REFERENCES[id] }));
 }
 
 function notApplicable(reason: Reason): Assessment {
@@ -332,6 +372,8 @@ function notApplicable(reason: Reason): Assessment {
     daysInCustody: null,
     statutoryLimitDays: null,
     priority: { level: "LOW", score: 0, reasons: [reason] },
+    legalBasis: [],
+    offences: [],
   };
 }
 

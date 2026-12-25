@@ -41,7 +41,7 @@ const TONE = {
 } as const;
 
 export function Badge({ tone = "neutral", children }: { tone?: keyof typeof TONE; children: ReactNode }) {
-  return <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${TONE[tone]}`}>{children}</span>;
+  return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${TONE[tone]}`}>{children}</span>;
 }
 
 export function Page({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
@@ -50,7 +50,11 @@ export function Page({ children, wide = false }: { children: ReactNode; wide?: b
 
 export function Notice({ tone = "amber", children }: { tone?: "amber" | "red" | "blue"; children: ReactNode }) {
   const style = { amber: "bg-amber-50 border-amber-200", red: "bg-red-50 border-red-200 text-red-800", blue: "bg-sky-50 border-sky-200" };
-  return <div className={`rounded-lg border p-3 text-sm ${style[tone]}`}>{children}</div>;
+  return (
+    <div role={tone === "red" ? "alert" : undefined} className={`rounded-lg border p-3 text-sm ${style[tone]}`}>
+      {children}
+    </div>
+  );
 }
 
 export const inputClass =
@@ -64,6 +68,7 @@ export function Choice({
   options,
   defaultValue = "",
   extra,
+  noDefault = false,
 }: {
   name: string;
   label: string;
@@ -72,6 +77,8 @@ export function Choice({
   defaultValue?: string;
   /** Buttons shown under the question, such as Listen and Speak. */
   extra?: ReactNode;
+  /** Start with nothing chosen, so "not answered" can be told apart from "Don't know". */
+  noDefault?: boolean;
 }) {
   return (
     <fieldset>
@@ -81,7 +88,7 @@ export function Choice({
       <div className="mt-2 flex flex-wrap gap-2">
         {options.map(([value, text]) => (
           <label key={value} className="cursor-pointer">
-            <input type="radio" name={name} value={value} defaultChecked={value === defaultValue} className="peer sr-only" />
+            <input type="radio" name={name} value={value} defaultChecked={!noDefault && value === defaultValue} className="peer sr-only" />
             <span className="block rounded-lg border border-line bg-white px-4 py-2.5 peer-checked:border-brand peer-checked:bg-brand peer-checked:text-white peer-focus-visible:outline peer-focus-visible:outline-2">
               {text}
             </span>

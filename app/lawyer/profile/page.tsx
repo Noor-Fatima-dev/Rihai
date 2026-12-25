@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { createServerSupabase } from "@/utils/supabase/server";
 import { Card, LinkButton, Page } from "@/app/components/ui";
 import ProfileForm from "./ProfileForm";
+
+export const metadata: Metadata = { title: "My profile" };
 
 export default function ProfilePage() {
   return (

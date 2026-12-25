@@ -108,6 +108,8 @@ export const ACTIVITY_LABEL: Record<string, string> = {
   "status:action_filed": "Action filed in court",
   "status:closed": "Case closed",
   case_reopened: "Case opened on another device",
+  draft_generated: "Case brief drafted",
+  draft_approved: "Case brief approved by the lawyer",
 };
 
 export const SOURCE_LABEL: Record<string, string> = { fir: "FIR", family: "Family", lawyer: "Lawyer" };

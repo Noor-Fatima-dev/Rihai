@@ -71,6 +71,23 @@ export interface Reason {
   text: string;
 }
 
+/** A provision the rules engine applied, taken from the curated table in references.ts. */
+export interface AppliedReference {
+  id: string;
+  citation: string;
+  summary: string;
+  reviewedByLawyer: boolean;
+}
+
+/** An offence the engine recognised, with what the catalogue says about it. */
+export interface RecognisedOffence {
+  section: string;
+  title: string;
+  bailable: boolean;
+  maxPunishment: MaxPunishment;
+  reviewedByLawyer: boolean;
+}
+
 export interface Assessment {
   category: BailCategory;
   /** Why this category was chosen. */
@@ -85,4 +102,8 @@ export interface Assessment {
   /** Statutory-delay limit in days that applies, if it could be worked out. */
   statutoryLimitDays: number | null;
   priority: { level: PriorityLevel; score: number; reasons: Reason[] };
+  /** The legal provisions applied to reach the category, for the lawyer to verify. */
+  legalBasis: AppliedReference[];
+  /** The offences that were recognised and assessed. */
+  offences: RecognisedOffence[];
 }

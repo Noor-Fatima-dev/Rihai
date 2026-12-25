@@ -42,6 +42,10 @@ export default function CaseForm({ aiOnFreeTier }: { aiOnFreeTier: boolean }) {
 
       // Families don't need an account: sign in anonymously if not signed in.
       const { data: current } = await supabase.auth.getUser();
+      if (current.user) {
+        const { data: me } = await supabase.from("profiles").select("role").eq("id", current.user.id).maybeSingle();
+        if (me?.role === "lawyer") throw new Error(t("guard.lawyer"));
+      }
       if (!current.user) {
         const { error: signInError } = await supabase.auth.signInAnonymously();
         if (signInError) throw new Error(signInError.message);

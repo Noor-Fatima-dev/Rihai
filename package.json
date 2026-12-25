@@ -8,11 +8,14 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --experimental-strip-types --no-warnings --test \"lib/**/*.test.ts\"",
-    "audio": "node --experimental-strip-types --no-warnings scripts/generate-audio.mjs"
+    "audio": "node --experimental-strip-types --no-warnings scripts/generate-audio.mjs",
+    "seed:demo": "node scripts/seed-demo.mjs"
   },
   "dependencies": {
+    "@fontsource/noto-naskh-arabic": "^6.0.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
+    "geist": "^1.10.0",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"

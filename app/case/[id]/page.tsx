@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { createServerSupabase } from "@/utils/supabase/server";
 import { getLang } from "@/lib/i18n/server";
@@ -6,7 +7,10 @@ import { isExtractionResult } from "@/lib/extraction.ts";
 import { toCaseFacts, todayInPakistan, type CaseRow, type ContactRow, type LawyerProfile, type MessageRow } from "@/lib/cases.ts";
 import { Card, LinkButton, Page } from "@/app/components/ui";
 import FamilyView from "./FamilyView";
+import type { DraftRow } from "./BriefPanel";
 import LawyerView from "./LawyerView";
+
+export const metadata: Metadata = { title: "Case" };
 
 export default function CasePage({ params }: PageProps<"/case/[id]">) {
   return (
@@ -47,7 +51,7 @@ async function CaseLoader({ params }: { params: Promise<{ id: string }> }) {
     );
   }
 
-  const [{ data: profile }, { data: docs }, { data: activity }, { data: contact }, { data: lawyer }, { data: messages }, { data: views }] =
+  const [{ data: profile }, { data: docs }, { data: activity }, { data: contact }, { data: lawyer }, { data: messages }, { data: views }, { data: draft }] =
     await Promise.all([
     supabase.from("profiles").select("role, phone").eq("id", auth.user.id).maybeSingle(),
     supabase.from("documents").select("id, kind, storage_path, extracted").eq("case_id", id).order("created_at"),
@@ -60,6 +64,14 @@ async function CaseLoader({ params }: { params: Promise<{ id: string }> }) {
     supabase.from("messages").select("id, from_family, body, created_at").eq("case_id", id).order("created_at").returns<MessageRow[]>(),
     // Only the family can read the access log (database rule).
     supabase.from("access_log").select("id, action, created_at").eq("case_id", id).order("created_at"),
+    // Only the lawyer who took the case can read drafts (database rule).
+    supabase
+      .from("drafts")
+      .select("id, content, source, grounding, approved_by, approved_at, created_at")
+      .eq("case_id", id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
   const firDoc = (docs ?? []).find((d) => d.kind === "fir" && isExtractionResult(d.extracted));
   const ai = firDoc && isExtractionResult(firDoc.extracted) ? firDoc.extracted : null;
@@ -78,7 +90,9 @@ async function CaseLoader({ params }: { params: Promise<{ id: string }> }) {
 
   const assessment = assessCase(toCaseFacts(row), todayInPakistan());
 
-  if (profile?.role === "lawyer") {
+  // The view follows who you are to THIS case: the person who filed it sees the family view,
+  // even on an account that happens to be a lawyer's.
+  if (profile?.role === "lawyer" && row.created_by !== auth.user.id) {
     return (
       <LawyerView
         row={row}
@@ -90,6 +104,7 @@ async function CaseLoader({ params }: { params: Promise<{ id: string }> }) {
         contact={contact}
         messages={messages ?? []}
         ai={ai}
+        draft={(draft as DraftRow | null) ?? null}
       />
     );
   }

@@ -1,6 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { assessCase, rankCases, priorityLevel } from "./assess.ts";
+import { REFERENCES } from "./references.ts";
 import { normaliseSection, lookupSection, expandSections } from "./offences.ts";
 import type { CaseFacts } from "./types.ts";
 
@@ -310,5 +311,45 @@ describe("priority", () => {
     const lowNew = { id: "c", assessment: assessCase(facts({ arrestDate: "2026-10-25" }), AS_OF) };
     const ranked = rankCases([lowNew, urgent, lowOld]).map((c) => c.id);
     assert.deepEqual(ranked, ["a", "b", "c"]);
+  });
+});
+
+describe("legal basis (the reference check)", () => {
+  const ids = (f: Partial<CaseFacts>) => assessCase(facts(f), AS_OF).legalBasis.map((r) => r.id);
+
+  test("each category cites the provision it relied on", () => {
+    assert.deepEqual(ids({ sections: ["PPC 147"] }), ["CRPC_496"]);
+    assert.deepEqual(ids({ sections: ["PPC 379"] }), ["CRPC_497_1"]);
+    assert.deepEqual(ids({ sections: ["PPC 302"] }), ["CRPC_497_1", "CRPC_497_2"]);
+    assert.deepEqual(ids({ sections: ["PPC 302"], sex: "female" }), ["CRPC_497_1", "CRPC_497_1_FIRST_PROVISO"]);
+    assert.deepEqual(ids({ sections: ["PPC 324"], arrestDate: "2025-12-23" }), ["CRPC_497_1_THIRD_PROVISO"]);
+    assert.deepEqual(ids({ bailStatus: "granted_surety_unpaid" }), ["CRPC_498"]);
+  });
+
+  test("a minor also cites the juvenile law", () => {
+    assert.ok(ids({ sections: ["PPC 379"], age: 15 }).includes("JJSA_2018"));
+    assert.ok(!ids({ sections: ["PPC 379"], age: 30 }).includes("JJSA_2018"));
+  });
+
+  test("nothing is cited when nothing was applied", () => {
+    assert.deepEqual(ids({ sections: ["PPC 999"] }), []); // needs information
+    assert.deepEqual(ids({ trialConcluded: true }), []); // not applicable
+  });
+
+  test("every citation comes from the curated table and is marked unreviewed until a lawyer checks it", () => {
+    for (const f of [{ sections: ["PPC 302"] }, { sections: ["PPC 147"] }, { sections: ["PPC 379"], age: 12 }]) {
+      for (const r of assessCase(facts(f), AS_OF).legalBasis) {
+        assert.ok(r.id in REFERENCES, r.id);
+        assert.equal(r.reviewedByLawyer, false);
+        assert.ok(r.citation.length > 0 && r.summary.length > 0);
+      }
+    }
+  });
+
+  test("recognised offences are listed; unrecognised ones are not invented", () => {
+    const a = assessCase(facts({ sections: ["PPC 302", "PPC 999"] }), AS_OF);
+    assert.deepEqual(a.offences.map((o) => o.section), ["PPC 302"]);
+    assert.deepEqual(a.unknownSections, ["PPC 999"]);
+    assert.equal(a.offences[0].reviewedByLawyer, false);
   });
 });

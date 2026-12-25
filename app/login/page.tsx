@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { Card, Page } from "@/app/components/ui";
 import LoginForm from "./LoginForm";
+
+export const metadata: Metadata = { title: "Lawyer sign in" };
 
 export default function LoginPage() {
   return (

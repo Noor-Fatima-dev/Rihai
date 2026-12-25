@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { createServerSupabase } from "@/utils/supabase/server";
@@ -16,6 +17,8 @@ const FILTERS = [
   ["mine", "Mine"],
   ["incomplete", "Missing information"],
 ] as const;
+
+export const metadata: Metadata = { title: "Cases by urgency" };
 
 export default function LawyerPage({ searchParams }: PageProps<"/lawyer">) {
   return (
@@ -180,8 +183,8 @@ async function CaseList({ searchParams }: { searchParams: Promise<{ f?: string |
           </ul>
 
           {/* Wider screens: a table. */}
-          <div className="mt-4 hidden overflow-x-auto rounded-xl border border-line bg-white shadow-sm md:block">
-            <table className="w-full text-left text-sm">
+          <div tabIndex={0} role="region" aria-label="Cases" className="mt-4 hidden overflow-x-auto rounded-xl border border-line bg-white shadow-sm md:block">
+            <table className="w-full text-left text-sm [&_td]:px-3 [&_th]:px-3 [&_th]:py-3 [&_th]:font-semibold">
               <thead className="border-b border-line bg-stone-50 text-muted">
                 <tr>
                   <th className="px-4 py-3">Priority</th>
@@ -216,7 +219,7 @@ async function CaseList({ searchParams }: { searchParams: Promise<{ f?: string |
                         {assessment.missing.length > 0 ? assessment.missing.length : "–"}
                       </td>
                       <td className="py-3 pr-4">
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex items-center gap-2 whitespace-nowrap">
                           <LinkButton href={`/case/${id}`} variant="secondary" className="!px-3 !py-1.5 !text-sm">
                             {mine(c) ? "Open" : "Review"}
                           </LinkButton>

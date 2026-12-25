@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import type { MessageRow } from "@/lib/cases.ts";
+import { formatDateTime } from "@/lib/format.ts";
 import { useT } from "@/app/components/I18n";
 import { Button, Card, Notice, inputClass } from "@/app/components/ui";
 
@@ -65,7 +66,7 @@ export default function MessageThread({ caseId, messages, asFamily, enabled }: P
                   <div className={`max-w-[85%] rounded-xl px-3 py-2 text-sm ${mine ? "bg-brand-soft" : "border border-line bg-white"}`}>
                     <p className="whitespace-pre-wrap" dir="auto">{m.body}</p>
                     <p className="mt-1 text-xs text-muted">
-                      {m.from_family ? t("msg.family") : t("msg.lawyer")} · {new Date(m.created_at).toLocaleString("en-GB")}
+                      {m.from_family ? t("msg.family") : t("msg.lawyer")} · {formatDateTime(m.created_at)}
                     </p>
                   </div>
                 </li>

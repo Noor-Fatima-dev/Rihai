@@ -1,6 +1,7 @@
 import type { Assessment } from "@/lib/assessment/index.ts";
 import { STATUS_STAGE, type CaseRow, type LawyerProfile, type MessageRow } from "@/lib/cases.ts";
 import { formatPhone } from "@/lib/phone.ts";
+import { formatDate, formatDateTime } from "@/lib/format.ts";
 import { translate, type Key, type Lang } from "@/lib/i18n/strings.ts";
 import { Card, LinkButton, Notice, Page } from "@/app/components/ui";
 import { Steps } from "@/app/components/Steps";
@@ -23,8 +24,7 @@ interface Props {
 
 export default function FamilyView({ lang, row, assessment, files, activity, lawyer, messages, views, summary }: Props) {
   const t = (key: Key, vars?: Record<string, string | number>) => translate(lang, key, vars);
-  const date = (iso: string, withTime = false) =>
-    new Date(iso).toLocaleString(lang === "ur" ? "ur-PK" : "en-GB", withTime ? undefined : { dateStyle: "medium" });
+  const date = (iso: string, withTime = false) => (withTime ? formatDateTime(iso, lang) : formatDate(iso, lang));
   const stage = STATUS_STAGE[row.status] ?? 0;
   const locked = row.assigned_lawyer !== null;
   const fir = files.find((f) => f.kind === "fir");
@@ -118,7 +118,7 @@ export default function FamilyView({ lang, row, assessment, files, activity, law
               ))}
             </ul>
             {!locked && (
-              <LinkButton href={`/case/${row.id}/details`} className="mt-4">{t("sum.addDetails")}</LinkButton>
+              <LinkButton href={`/case/${row.id}/interview`} className="mt-4">{t("sum.addDetails")}</LinkButton>
             )}
           </Card>
         )}

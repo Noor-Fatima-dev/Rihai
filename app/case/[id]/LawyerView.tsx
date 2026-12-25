@@ -8,6 +8,7 @@ import {
   type ContactRow,
   type MessageRow,
 } from "@/lib/cases.ts";
+import { formatDateTime } from "@/lib/format.ts";
 import { FIELD_KEYS, agreementCounts, type ExtractionResult } from "@/lib/extraction.ts";
 import { Badge, Card, LinkButton, Notice, Page } from "@/app/components/ui";
 import { PriorityBadge } from "@/app/components/AssessmentView";
@@ -15,6 +16,7 @@ import ContactCard from "@/app/components/ContactCard";
 import MessageThread from "@/app/components/MessageThread";
 import ViewLogger from "@/app/components/ViewLogger";
 import LawyerActions from "./LawyerActions";
+import BriefPanel, { type DraftRow } from "./BriefPanel";
 
 interface Props {
   row: CaseRow;
@@ -26,6 +28,7 @@ interface Props {
   contact: ContactRow | null;
   messages: MessageRow[];
   ai: ExtractionResult | null;
+  draft: DraftRow | null;
 }
 
 const yn = (v: boolean | null) => (v === null ? null : v ? "Yes" : "No");
@@ -35,7 +38,7 @@ const BAIL: Record<string, string> = {
   released: "Released on bail",
 };
 
-export default function LawyerView({ row, assessment, files, activity, lawyerId, lawyerHasPhone, contact, messages, ai }: Props) {
+export default function LawyerView({ row, assessment, files, activity, lawyerId, lawyerHasPhone, contact, messages, ai, draft }: Props) {
   const facts: [label: string, key: string, value: string | null][] = [
     ["Police station", "police_station", row.police_station],
     ["Sections", "sections", row.sections.length ? row.sections.join(", ") : null],
@@ -128,7 +131,7 @@ export default function LawyerView({ row, assessment, files, activity, lawyerId,
                 <tr key={key} className="border-b border-line last:border-0">
                   <td className="py-2 pr-3 text-muted">{label}</td>
                   <td className="py-2" dir="auto">
-                    {value ?? <span className="text-stone-400">Unknown</span>}
+                    {value ?? <span className="text-stone-500">Unknown</span>}
                   </td>
                   <td className="py-2 text-right">
                     {value !== null && row.fact_sources[key] && (
@@ -153,6 +156,8 @@ export default function LawyerView({ row, assessment, files, activity, lawyerId,
           <MessageThread caseId={row.id} messages={messages} asFamily={false} enabled />
         </div>
       ) : null}
+
+      {mine && <BriefPanel caseId={row.id} lawyerId={lawyerId} draft={draft} />}
 
       {ai && (
         <Card className="mt-4 border-sky-200">
@@ -183,6 +188,44 @@ export default function LawyerView({ row, assessment, files, activity, lawyerId,
           </p>
         </Card>
       )}
+
+      <Card className="mt-4">
+        <h2 className="font-semibold">Legal basis (reference check)</h2>
+        <p className="mt-1 text-sm text-muted">
+          What the rules engine relied on to reach &quot;{CATEGORY_LABEL[assessment.category]}&quot;. Every line comes from a
+          curated table in the app, not from the AI, so you can check each one. <strong>No lawyer has reviewed these yet.</strong>
+        </p>
+        {assessment.legalBasis.length === 0 && assessment.offences.length === 0 ? (
+          <p className="mt-3 text-sm">Nothing was applied: no bail category could be given from the information so far.</p>
+        ) : (
+          <div className="mt-3 grid gap-4 md:grid-cols-2">
+            <div>
+              <h3 className="text-sm font-semibold">Offences recognised</h3>
+              <ul className="mt-1 flex flex-col gap-1.5 text-sm">
+                {assessment.offences.length === 0 && <li className="text-muted">None of the sections matched the offence list.</li>}
+                {assessment.offences.map((o) => (
+                  <li key={o.section}>
+                    <strong dir="ltr">{o.section}</strong>, {o.title}: {o.bailable ? "bailable" : "non-bailable"}, maximum {String(o.maxPunishment)}{" "}
+                    {!o.reviewedByLawyer && <Badge tone="amber">unreviewed</Badge>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold">Provisions applied</h3>
+              <ul className="mt-1 flex flex-col gap-1.5 text-sm">
+                {assessment.legalBasis.length === 0 && <li className="text-muted">No provision was applied.</li>}
+                {assessment.legalBasis.map((r) => (
+                  <li key={r.id}>
+                    <strong>{r.citation}</strong>: {r.summary}{" "}
+                    {!r.reviewedByLawyer && <Badge tone="amber">unreviewed</Badge>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+      </Card>
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
         <Card>
@@ -232,7 +275,7 @@ export default function LawyerView({ row, assessment, files, activity, lawyerId,
                   {ACTIVITY_LABEL[a.action] ?? a.action}
                   <span className="text-muted"> · {a.user_id === row.assigned_lawyer ? "lawyer" : "family"}</span>
                 </span>
-                <span className="text-muted">{new Date(a.created_at).toLocaleString("en-GB")}</span>
+                <span className="text-muted">{formatDateTime(a.created_at)}</span>
               </li>
             ))}
           </ul>

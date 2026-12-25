@@ -1,6 +1,10 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildBatchPrompt,
+  interpretBatch,
+  parseBatchReply,
+  type BatchQuestion,
   buildVoicePrompt,
   choiceVerdict,
   interpretAnswer,
@@ -144,5 +148,119 @@ describe("transcript word check (second reader, plain code)", () => {
   test("dates and numbers are not word-checked (the person confirms them)", () => {
     assert.equal(transcriptAgrees({ kind: "date", question: "d" }, "2026-10-05", "پانچ اکتوبر دو ہزار چھبیس"), true);
     assert.equal(transcriptAgrees({ kind: "number", question: "n" }, "34", "چونتیس"), true);
+  });
+});
+
+describe("batch answers (several questions, one recording)", () => {
+  const qs: BatchQuestion[] = [
+    { id: "arrestDate", kind: "date", question: "Date of arrest" },
+    { id: "inCustody", kind: "tri", question: "Is the person still in custody?" },
+    { id: "hasLawyer", kind: "tri", question: "Does the person already have a lawyer?" },
+    { id: "age", kind: "number", question: "Age" },
+  ];
+  const transcript = "پانچ اکتوبر دو ہزار چھبیس کو گرفتار ہوئے، ابھی جیل میں ہیں، وکیل نہیں ہے، عمر چونتیس سال";
+  const reply = (answers: { id: string; answer: string; evidence: string }[], t = transcript) => ({ transcript: t, language: "Urdu", answers });
+
+  test("a good reply, in natural speech, is accepted answer by answer", () => {
+    const out = interpretBatch(
+      qs,
+      reply([
+        { id: "arrestDate", answer: "2026-10-05", evidence: "پانچ اکتوبر دو ہزار چھبیس کو گرفتار ہوئے" },
+        { id: "inCustody", answer: "yes", evidence: "ابھی جیل میں ہیں" },
+        { id: "hasLawyer", answer: "no", evidence: "وکیل نہیں ہے" },
+        { id: "age", answer: "34", evidence: "عمر چونتیس سال" },
+      ]),
+      TODAY,
+    );
+    assert.deepEqual(out.map((r) => r.ok), [true, true, true, true]);
+  });
+
+  test("each question uses its own meaning: 'released' is a no to 'still in custody', never a yes", () => {
+    const t = "ضمانت پر رہا ہو چکا ہے";
+    const wrong = interpretBatch(qs, reply([{ id: "inCustody", answer: "yes", evidence: "رہا ہو چکا ہے" }], t), TODAY);
+    assert.equal(wrong[1].ok, false); // the AI's over-interpretation is caught
+    const right = interpretBatch(qs, reply([{ id: "inCustody", answer: "no", evidence: "رہا ہو چکا ہے" }], t), TODAY);
+    assert.equal(right[1].ok, true);
+  });
+
+  test("'not in jail' is a no even though it contains 'in jail'", () => {
+    const t = "وہ جیل میں نہیں ہے";
+    assert.equal(interpretBatch(qs, reply([{ id: "inCustody", answer: "no", evidence: "جیل میں نہیں ہے" }], t), TODAY)[1].ok, true);
+    assert.equal(interpretBatch(qs, reply([{ id: "inCustody", answer: "yes", evidence: "جیل میں نہیں ہے" }], t), TODAY)[1].ok, false);
+  });
+
+  test("natural English works too, including negatives", () => {
+    const lawyer: BatchQuestion = { id: "hasLawyer", kind: "tri", question: "Does the person already have a lawyer?" };
+    const custody: BatchQuestion = { id: "inCustody", kind: "tri", question: "Is the person still in custody?" };
+    const check = (q: BatchQuestion, answer: string, evidence: string) => interpretBatch([q], reply([{ id: q.id, answer, evidence }], evidence), TODAY)[0].ok;
+    assert.equal(check(lawyer, "no", "We do not have a lawyer"), true);
+    assert.equal(check(lawyer, "yes", "We do not have a lawyer"), false); // a no must never become a yes
+    assert.equal(check(lawyer, "no", "He doesn't have a lawyer"), true);
+    assert.equal(check(lawyer, "yes", "We have a lawyer"), true);
+    assert.equal(check(custody, "yes", "He is still in jail"), true);
+    assert.equal(check(custody, "no", "He is not in jail"), true);
+    assert.equal(check(custody, "yes", "He is not in jail"), false);
+    assert.equal(check(custody, "no", "He was released last week"), true);
+    assert.equal(check(custody, "yes", "He was released last week"), false);
+  });
+
+  test("a made-up connection is rejected: 'in jail' says nothing about a lawyer", () => {
+    const t = "ابھی جیل میں ہیں";
+    const out = interpretBatch(qs, reply([{ id: "hasLawyer", answer: "yes", evidence: "ابھی جیل میں ہیں" }], t), TODAY);
+    assert.equal(out[2].ok, false);
+  });
+
+  test("evidence that is not in the transcript is rejected", () => {
+    const out = interpretBatch(qs, reply([{ id: "hasLawyer", answer: "no", evidence: "نہیں ہے وکیل کوئی" }]), TODAY);
+    assert.deepEqual(out[2], { id: "hasLawyer", ok: false, reason: "no_evidence" });
+  });
+
+  test("missing evidence is rejected", () => {
+    const out = interpretBatch(qs, reply([{ id: "hasLawyer", answer: "no", evidence: "" }]), TODAY);
+    assert.deepEqual(out[2], { id: "hasLawyer", ok: false, reason: "no_evidence" });
+  });
+
+  test("the same words cannot answer two questions", () => {
+    const t = "نہیں نہیں";
+    const out = interpretBatch(
+      qs,
+      reply([{ id: "inCustody", answer: "no", evidence: "نہیں" }, { id: "hasLawyer", answer: "no", evidence: "نہیں" }], t),
+      TODAY,
+    );
+    assert.deepEqual(out[1], { id: "inCustody", ok: false, reason: "shared_evidence" });
+    assert.deepEqual(out[2], { id: "hasLawyer", ok: false, reason: "shared_evidence" });
+  });
+
+  test("questions the speaker skipped come back as not answered", () => {
+    const out = interpretBatch(qs, reply([{ id: "age", answer: "unclear", evidence: "" }]), TODAY);
+    assert.ok(out.every((r) => !r.ok));
+    assert.equal(out.length, qs.length);
+  });
+
+  test("unknown ids and out-of-range values are ignored or rejected", () => {
+    const out = interpretBatch(qs, reply([{ id: "somethingElse", answer: "yes", evidence: "ہاں" }, { id: "age", answer: "200", evidence: "عمر چونتیس سال" }]), TODAY);
+    assert.deepEqual(out[3], { id: "age", ok: false, reason: "range" });
+    assert.equal(out.length, 4);
+  });
+
+  test("an explicit don't know needs the words for it", () => {
+    const t = "گرفتاری کی تاریخ معلوم نہیں";
+    const ok = interpretBatch(qs, reply([{ id: "arrestDate", answer: "dont_know", evidence: "معلوم نہیں" }], t), TODAY);
+    assert.deepEqual(ok[0], { id: "arrestDate", ok: true, value: "", evidence: "معلوم نہیں" });
+  });
+
+  test("the prompt lists every question, its id and allowed answers, and forbids inferring", () => {
+    const p = buildBatchPrompt(qs, TODAY);
+    for (const q of qs) assert.ok(p.includes(`id "${q.id}"`), q.id);
+    assert.match(p, /Do not work out one answer from another/);
+    assert.match(p, /same words as evidence for two/);
+    assert.ok(p.includes(TODAY));
+  });
+
+  test("parseBatchReply is defensive", () => {
+    assert.deepEqual(parseBatchReply(JSON.stringify({ transcript: 5, answers: "no" })), { transcript: "", language: "", answers: [] });
+    const r = parseBatchReply(JSON.stringify({ transcript: "x", answers: [{ id: "a", answer: "yes", evidence: "e" }, null, 7] }));
+    assert.equal(r.answers.length, 1);
+    assert.throws(() => parseBatchReply("nope"));
   });
 });

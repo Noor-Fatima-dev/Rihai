@@ -14,6 +14,9 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { LISTEN_KEYS, STRINGS } from "../lib/i18n/strings.ts";
 
+// --all makes a recording for every Urdu string, so audio mode can read every line (many requests).
+const KEYS = process.argv.includes("--all") ? Object.keys(STRINGS.ur) : LISTEN_KEYS;
+
 const MODEL = process.env.GEMINI_TTS_MODEL || "gemini-3.1-flash-tts-preview";
 const VOICE = process.env.GEMINI_TTS_VOICE || "Kore";
 const STYLE = "Say slowly, clearly and calmly in Urdu: ";
@@ -97,7 +100,7 @@ let made = 0;
 let skipped = 0;
 const failed = [];
 
-for (const k of LISTEN_KEYS) {
+for (const k of KEYS) {
   const text = STRINGS.ur[k];
   const hash = hashOf(text);
   const file = new URL(fileName(k), OUT);

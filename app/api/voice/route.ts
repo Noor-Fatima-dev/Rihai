@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { generateJson } from "@/lib/gemini";
 import { todayInPakistan } from "@/lib/cases";
+import { voiceLimited } from "@/lib/voice-limit";
 import {
   VOICE_SCHEMA,
   buildVoicePrompt,
@@ -15,18 +16,6 @@ import {
 export const maxDuration = 60;
 
 const MAX_BYTES = 1_500_000; // about 45 s of 16 kHz mono
-const MAX_PER_HOUR = 40;
-// Best-effort limit kept in this server instance's memory (resets on restart).
-const recent = new Map<string, number[]>();
-
-function limited(userId: string): boolean {
-  const now = Date.now();
-  const hits = (recent.get(userId) ?? []).filter((t) => now - t < 3_600_000);
-  if (hits.length >= MAX_PER_HOUR) return true;
-  recent.set(userId, [...hits, now]);
-  return false;
-}
-
 const json = (body: object, status = 200) => Response.json(body, { status });
 
 /**
@@ -60,7 +49,7 @@ export async function POST(request: Request) {
   const { data: theCase } = await supabase.from("cases").select("created_by, consent_ai_at").eq("id", caseId).maybeSingle();
   if (!theCase || theCase.created_by !== auth.user.id) return json({ error: "Case not found" }, 404);
   if (!theCase.consent_ai_at) return json({ error: "No consent to AI for this case" }, 403);
-  if (limited(auth.user.id)) return json({ error: "Too many voice answers. Please type instead." }, 429);
+  if (voiceLimited(auth.user.id)) return json({ error: "Too many voice answers. Please type instead." }, 429);
 
   const bytes = Buffer.from(await audio.arrayBuffer());
   if (bytes.subarray(0, 4).toString("ascii") !== "RIFF") return json({ error: "Audio must be WAV" }, 400);

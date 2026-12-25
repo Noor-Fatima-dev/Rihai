@@ -37,7 +37,7 @@ function Row({ label, field, agreement, alt }: { label: string; field: ReadField
         {label} <AgreeBadge a={agreement} />
       </dt>
       <dd dir="auto" className="text-start">
-        {field.found ? display(field) : <span className="text-stone-400">{t("review.notFound")}</span>}
+        {field.found ? display(field) : <span className="text-stone-500">{t("review.notFound")}</span>}
         {alt && (
           <span className="block text-sm text-amber-800">
             {t("review.otherSaid")} <span dir="auto">{alt}</span>
@@ -116,7 +116,7 @@ export default function ReviewClient(props: Props) {
       setSaving(false);
       return;
     }
-    router.push(`/case/${caseId}/details`);
+    router.push(`/case/${caseId}/interview`);
     router.refresh();
   }
 
@@ -139,7 +139,7 @@ export default function ReviewClient(props: Props) {
         <Notice tone="red">{error}</Notice>
         <div className="flex flex-wrap gap-3">
           <Button onClick={() => { setError(null); setSeconds(0); read(); }}>{t("review.retry")}</Button>
-          <Button variant="secondary" onClick={() => router.push(`/case/${caseId}/details`)}>{t("review.manual")}</Button>
+          <Button variant="secondary" onClick={() => router.push(`/case/${caseId}/interview`)}>{t("review.manual")}</Button>
         </div>
       </div>
     );
@@ -219,7 +219,7 @@ export default function ReviewClient(props: Props) {
 
       <div className="flex flex-wrap gap-3">
         <Button onClick={confirm} disabled={saving}>{saving ? t("common.saving") : t("review.confirm")}</Button>
-        <Button variant="secondary" onClick={() => router.push(`/case/${caseId}/details`)}>{t("review.skip")}</Button>
+        <Button variant="secondary" onClick={() => router.push(`/case/${caseId}/interview`)}>{t("review.skip")}</Button>
       </div>
     </div>
   );

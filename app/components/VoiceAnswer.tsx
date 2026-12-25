@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/app/components/I18n";
 import { blobToWav16k } from "@/lib/audio.ts";
+import { applyToForm } from "@/app/components/formfill";
 import { translate, type Key } from "@/lib/i18n/strings.ts";
 import type { VoiceKind } from "@/lib/voice.ts";
 import { Button, Notice } from "@/app/components/ui";
@@ -26,21 +27,6 @@ type State =
   | { phase: "error"; message: Key };
 
 const MAX_SECONDS = 12;
-
-/** Put an answer into the form field it belongs to, as if the person had tapped it. */
-function applyToForm(from: HTMLElement | null, name: string, kind: VoiceKind, value: string) {
-  const form = from?.closest("form");
-  if (!form) return;
-  if (kind === "tri" || kind === "choice") {
-    form.querySelector<HTMLInputElement>(`input[name="${name}"][value="${value}"]`)?.click();
-    return;
-  }
-  const input = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
-  if (!input) return;
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-  input.dispatchEvent(new Event("change", { bubbles: true }));
-}
 
 /**
  * A microphone button for one question. The person speaks, we show what was
@@ -145,7 +131,7 @@ export default function VoiceAnswer({ caseId, name, kind, questionKey, options }
               type="button"
               className="!px-4 !py-2"
               onClick={() => {
-                applyToForm(button.current, name, kind, state.value);
+                applyToForm(button.current?.closest("form"), name, kind, state.value);
                 setState({ phase: "idle" });
               }}
             >

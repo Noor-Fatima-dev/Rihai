@@ -14,8 +14,9 @@ export function geminiModel(): string {
 export async function generateJson(opts: {
   prompt: string;
   schema: object;
-  mimeType: string;
-  base64: string;
+  /** The file to read. Leave both out for a text-only request. */
+  mimeType?: string;
+  base64?: string;
   /** Different values give independent readings of the same page. */
   temperature?: number;
   /** Use a different model than GEMINI_MODEL (for example a faster one for voice). */
@@ -29,7 +30,7 @@ export async function generateJson(opts: {
 
   const body = JSON.stringify({
     contents: [
-      { parts: [{ text: opts.prompt }, { inline_data: { mime_type: opts.mimeType, data: opts.base64 } }] },
+      { parts: [{ text: opts.prompt }, ...(opts.mimeType && opts.base64 ? [{ inline_data: { mime_type: opts.mimeType, data: opts.base64 } }] : [])] },
     ],
     generationConfig: {
       responseMimeType: "application/json",

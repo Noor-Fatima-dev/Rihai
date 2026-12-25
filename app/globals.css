@@ -34,3 +34,14 @@ body {
   outline: 3px solid #0f5c4d;
   outline-offset: 2px;
 }
+
+/* Audio mode: text can be tapped to hear it; the line being read is highlighted. */
+[data-audio="on"] :is(p, h1, h2, h3, h4, li, dt, dd, legend, td, th, blockquote, summary):not([data-audio-ui] *) {
+  cursor: pointer;
+}
+[data-reading] {
+  background: #fff3bf;
+  outline: 2px solid #e0b400;
+  outline-offset: 2px;
+  border-radius: 4px;
+}

@@ -1,10 +1,14 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { createServerSupabase } from "@/utils/supabase/server";
 import { STATUS_LABEL } from "@/lib/cases.ts";
 import { Badge, Card, Notice, Page } from "@/app/components/ui";
 import { T } from "@/app/components/I18n";
+import LawyerSessionGuard from "@/app/components/LawyerSessionGuard";
 import ClaimForm from "./ClaimForm";
+
+export const metadata: Metadata = { title: "Open my case" };
 
 export default function TrackPage({ searchParams }: PageProps<"/track">) {
   return (
@@ -16,6 +20,7 @@ export default function TrackPage({ searchParams }: PageProps<"/track">) {
       <p className="mt-1 mb-5 text-muted">
         <T k="track.intro" />
       </p>
+      <LawyerSessionGuard />
       <Card>
         <ClaimForm />
       </Card>
