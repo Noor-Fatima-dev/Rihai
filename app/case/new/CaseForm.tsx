@@ -58,6 +58,7 @@ export default function CaseForm() {
         if (signInError) throw new Error(`Could not start a session: ${signInError.message}`);
       }
 
+      const aiConsent = form.get("consent_ai") === "on";
       const ageText = text(form.get("age"));
       const facts = {
         police_station: text(form.get("police_station")),
@@ -89,13 +90,15 @@ export default function CaseForm() {
           person_name: text(form.get("person_name")),
           fact_sources,
           consent_at: new Date().toISOString(),
+          consent_ai_at: aiConsent ? new Date().toISOString() : null,
         })
         .select("id")
         .single();
       if (insertError) throw new Error(`Could not save the case: ${insertError.message}`);
 
       const file = form.get("fir");
-      if (file instanceof File && file.size > 0) {
+      const hasFile = file instanceof File && file.size > 0;
+      if (hasFile) {
         const ext = file.name.includes(".") ? file.name.split(".").pop() : "bin";
         const path = `${created.id}/${crypto.randomUUID()}.${ext}`;
         const { error: uploadError } = await supabase.storage
@@ -108,7 +111,8 @@ export default function CaseForm() {
         if (docError) throw new Error(`Case saved, but the FIR record failed: ${docError.message}`);
       }
 
-      router.push(`/case/${created.id}`);
+      // With AI consent and a FIR, go on to check what the AI read.
+      router.push(hasFile && aiConsent ? `/case/${created.id}/review` : `/case/${created.id}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setSaving(false);
@@ -180,6 +184,14 @@ export default function CaseForm() {
         <span>
           I agree that Rihai may store these details and the FIR, and share them with legal aid
           lawyers to help this person. *
+        </span>
+      </label>
+
+      <label className="flex items-start gap-2 rounded bg-slate-50 p-3">
+        <input name="consent_ai" type="checkbox" className="mt-1" />
+        <span>
+          Optional: I agree that the FIR photo may be sent to Google&apos;s Gemini AI to be read
+          automatically. If I do not agree, I will type the details myself.
         </span>
       </label>
 

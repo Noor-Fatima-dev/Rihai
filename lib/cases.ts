@@ -20,6 +20,7 @@ export interface CaseRow {
   fact_sources: Record<string, string>;
   status: string;
   consent_at: string;
+  consent_ai_at: string | null;
   created_at: string;
 }
 

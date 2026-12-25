@@ -57,23 +57,32 @@ function clean(raw: string): string {
  */
 const OTHER_ACTS = /\b(CNSA|ATA|CRPC|MPO|PECA|ARMS|ORDINANCE|ACT)\b/;
 
-const SECTION_NUMBER = /\b\d{1,3}(?:-?[A-Z])?\b/g;
+// A section number, an optional letter, and (only with a letter) an optional
+// sub-clause: "302", "489F", "337-H2", "337-H(2)", "337-F(i)".
+// A bracketed sub-clause may have spaces around it; an unbracketed one must touch the letter.
+const SECTION_TOKEN =
+  /(?<![\w])(\d{1,3})(?:-?([A-Z])(?:\s?\(\s?(\d{1,2}|[IVX]{1,4})\s?\)|(\d{1,2}|[IVX]{1,4}))?)?(?!\w)/g;
 
 /**
  * Split one written entry into PPC sections:
- * "302/324/34 ت پ" -> ["PPC 302", "PPC 324", "PPC 34"]; "489F PPC" -> ["PPC 489-F"].
- * If the PPC is not named, or another law is mixed in, the entry is returned
- * unchanged so it is reported as unknown. We never assume it is the PPC.
+ * "302/324/34 ت پ" -> ["PPC 302", "PPC 324", "PPC 34"]; "337H2 PPC" -> ["PPC 337-H(2)"].
+ * Sub-clauses are kept because they can change the punishment: "337-H(2)" is
+ * never treated as "337-H". If the PPC is not named, or another law is mixed
+ * in, the entry is returned unchanged so it is reported as unknown. We never
+ * assume it is the PPC.
  */
 export function expandSections(raw: string): string[] {
   const trimmed = raw.trim();
   if (!trimmed) return [];
   const s = clean(trimmed);
   if (!/\bPPC\b/.test(s) || OTHER_ACTS.test(s)) return [trimmed];
-  const numbers = s.replace(/\bPPC\b/g, " ").match(SECTION_NUMBER);
-  if (!numbers) return [trimmed];
-  // "489F" and "489-F" both become "489-F".
-  const sections = numbers.map((n) => `PPC ${n.replace(/^(\d+)-?([A-Z])$/, "$1-$2")}`);
+  const sections = [...s.replace(/\bPPC\b/g, " ").matchAll(SECTION_TOKEN)].map(
+    ([, num, letter, bracketed, bare]) => {
+      const sub = bracketed ?? bare;
+      return `PPC ${num}${letter ? `-${letter}` : ""}${sub ? `(${sub.toLowerCase()})` : ""}`;
+    },
+  );
+  if (sections.length === 0) return [trimmed];
   return [...new Set(sections)];
 }
 

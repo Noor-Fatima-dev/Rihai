@@ -56,6 +56,12 @@ async function CaseDetails({ params }: { params: Promise<{ id: string }> }) {
         <p className="mt-1 text-sm text-slate-500">Status: {row.status}</p>
       </div>
 
+      {row.status === "uploaded" && row.consent_ai_at && !row.assigned_lawyer && files.some((f) => f.kind === "fir") && (
+        <Link href={`/case/${id}/review`} className="rounded bg-emerald-700 px-4 py-3 text-center font-medium text-white">
+          Check what the FIR says
+        </Link>
+      )}
+
       <AssessmentView assessment={assessment} />
 
       {files.length > 0 && (

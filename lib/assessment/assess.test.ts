@@ -45,6 +45,24 @@ describe("section normalisation", () => {
     assert.deepEqual(expandSections("P. P. C. 380"), ["PPC 380"]);
   });
 
+  test("keeps sub-clauses, in any common spelling", () => {
+    for (const w of ["337H2 PPC", "337-H2 PPC", "337-H(2) PPC", "337-h (2) ت پ"]) {
+      assert.deepEqual(expandSections(w), ["PPC 337-H(2)"], w);
+    }
+    assert.deepEqual(expandSections("337-F(i) PPC"), ["PPC 337-F(i)"]);
+    assert.deepEqual(expandSections("324/337-F(ii) PPC"), ["PPC 324", "PPC 337-F(ii)"]);
+    assert.deepEqual(expandSections("337H2/285/298-C PPC"), ["PPC 337-H(2)", "PPC 285", "PPC 298-C"]);
+  });
+
+  test("a sub-clause is never treated as its parent section", () => {
+    // 337-H(2) is not in the catalogue, and must not fall back to 337-H.
+    assert.equal(lookupSection("337H2 PPC").kind, "unknown");
+  });
+
+  test("a bare number after a section is its own section, not a sub-clause", () => {
+    assert.deepEqual(expandSections("302 34 PPC"), ["PPC 302", "PPC 34"]);
+  });
+
   test("does not split when the act is missing or another law is mixed in", () => {
     assert.deepEqual(expandSections("302/34"), ["302/34"]);
     assert.deepEqual(expandSections("9(c) CNSA 302 PPC"), ["9(c) CNSA 302 PPC"]);
