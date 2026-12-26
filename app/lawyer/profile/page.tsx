@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { createServerSupabase } from "@/utils/supabase/server";
 import { Card, LinkButton, Page } from "@/app/components/ui";
+import Loader from "@/app/components/Loader";
 import ProfileForm from "./ProfileForm";
 
 export const metadata: Metadata = { title: "My profile" };
@@ -13,7 +14,7 @@ export default function ProfilePage() {
       <p className="mt-1 mb-5 text-muted">
         When you take a case, the family sees this name, organisation and number so they can reach you.
       </p>
-      <Suspense fallback={<p className="text-muted">Loading…</p>}>
+      <Suspense fallback={<Loader />}>
         <Profile />
       </Suspense>
     </Page>

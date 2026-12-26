@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { createServerSupabase } from "@/utils/supabase/server";
 import { isExtractionResult } from "@/lib/extraction.ts";
 import { Page } from "@/app/components/ui";
+import Loader from "@/app/components/Loader";
 import { Steps } from "@/app/components/Steps";
 import { T } from "@/app/components/I18n";
 import ReviewClient from "./ReviewClient";
@@ -15,7 +16,7 @@ export default function ReviewPage({ params }: PageProps<"/case/[id]/review">) {
     <Page>
       <Steps current="check" />
       <h1 className="text-2xl font-bold"><T k="review.title" /></h1>
-      <Suspense fallback={<p className="mt-6 text-muted"><T k="common.loading" /></p>}>
+      <Suspense fallback={<Loader />}>
         <Review params={params} />
       </Suspense>
     </Page>

@@ -1,8 +1,11 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f6f4ee;
-  --foreground: #1b2420;
+  --background: #f5f5f2;
+  --foreground: #17211c;
+  --surface: #ffffff;
+  --shadow-card: 0 2px 16px -6px rgba(23, 33, 28, 0.08), 0 1px 3px rgba(23, 33, 28, 0.04);
+  --shadow-pill: 0 12px 32px -8px rgba(15, 92, 77, 0.22), 0 4px 12px -2px rgba(23, 33, 28, 0.08);
 }
 
 @theme inline {
@@ -10,29 +13,54 @@
   --color-foreground: var(--foreground);
   --color-brand: #0f5c4d;
   --color-brand-dark: #0a4439;
-  --color-brand-soft: #e3f0ec;
-  --color-muted: #5a655f;
-  --color-line: #e0dcd0;
-  --font-sans: var(--font-geist-sans), var(--font-urdu), sans-serif;
-  --font-mono: var(--font-geist-mono);
+  --color-brand-soft: #e6f2ee;
+  --color-muted: #5b6660;
+  --color-line: #e4e1d8;
+  --font-sans: var(--font-geist-sans), var(--font-urdu), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  text-rendering: optimizeLegibility;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
-  line-height: 1.6;
+  line-height: 1.55;
+  letter-spacing: -0.006em;
+  overflow-x: hidden;
 }
 
-/* Urdu reads better a little larger with more line height. */
+/* Crisp heading typography in Latin scripts */
+h1, h2, h3 {
+  letter-spacing: -0.024em;
+}
+
+/* Urdu reads better a little larger with generous line height and neutral tracking. */
 [dir="rtl"], [lang="ur"] {
-  font-size: 1.08em;
+  font-size: 1.05em;
   line-height: 1.9;
+  letter-spacing: 0;
+}
+[dir="rtl"] h1, [dir="rtl"] h2, [dir="rtl"] h3,
+[lang="ur"] h1, [lang="ur"] h2, [lang="ur"] h3 {
+  letter-spacing: 0;
 }
 
 :focus-visible {
   outline: 3px solid #0f5c4d;
   outline-offset: 2px;
+}
+
+/* Subtle Apple-like surface shadows */
+.shadow-apple {
+  box-shadow: var(--shadow-card);
+}
+.shadow-pill-nav {
+  box-shadow: var(--shadow-pill);
 }
 
 /* Audio mode: text can be tapped to hear it; the line being read is highlighted. */
@@ -43,5 +71,5 @@ body {
   background: #fff3bf;
   outline: 2px solid #e0b400;
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: 10px;
 }

@@ -37,20 +37,20 @@ export default function DeleteCase({ caseId, hasLawyer }: { caseId: string; hasL
   }
 
   return (
-    <Card className="border-red-200">
-      <h2 className="font-semibold">{t("del.title")}</h2>
-      <p className="mt-1 text-sm text-muted">
+    <Card className="border-red-200/80 bg-red-50/40">
+      <h2 className="text-base font-bold text-red-950">{t("del.title")}</h2>
+      <p className="mt-1.5 text-sm leading-relaxed text-muted">
         {t("del.body")}
         {hasLawyer && ` ${t("del.lawyer")}`} {t("del.undone")}
       </p>
       {!confirming ? (
-        <Button variant="secondary" className="mt-3 !border-red-300 !text-red-800" onClick={() => setConfirming(true)}>
+        <Button variant="secondary" className="mt-4 !border-red-200 !text-red-800 hover:!bg-red-50" onClick={() => setConfirming(true)}>
           {t("del.btn")}
         </Button>
       ) : (
-        <div className="mt-3 flex flex-col gap-2">
+        <div className="mt-4 flex flex-col gap-2.5">
           <Notice tone="red">{t("del.sure")}</Notice>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button disabled={busy} onClick={remove} className="!bg-red-700 hover:!bg-red-800">
               {busy ? t("del.busy") : t("del.yes")}
             </Button>

@@ -6,28 +6,30 @@ import { assessCase } from "@/lib/assessment/index.ts";
 import { isExtractionResult } from "@/lib/extraction.ts";
 import { toCaseFacts, todayInPakistan, type CaseRow, type ContactRow, type LawyerProfile, type MessageRow } from "@/lib/cases.ts";
 import { Card, LinkButton, Page } from "@/app/components/ui";
+import Loader from "@/app/components/Loader";
 import FamilyView from "./FamilyView";
 import type { DraftRow } from "./BriefPanel";
 import LawyerView from "./LawyerView";
 
 export const metadata: Metadata = { title: "Case" };
 
-export default function CasePage({ params }: PageProps<"/case/[id]">) {
+export default function CasePage({ params, searchParams }: PageProps<"/case/[id]">) {
   return (
-    <Suspense
-      fallback={
-        <Page>
-          <p className="text-muted">Loading case…</p>
-        </Page>
-      }
-    >
-      <CaseLoader params={params} />
+    <Suspense fallback={<Page><Loader label="Loading case…" fullPage /></Page>}>
+      <CaseLoader params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function CaseLoader({ params }: { params: Promise<{ id: string }> }) {
+async function CaseLoader({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ view?: string | string[] }>;
+}) {
   const { id } = await params;
+  const view = (await searchParams).view;
   const supabase = await createServerSupabase();
   const { data: auth } = await supabase.auth.getUser();
 
@@ -90,9 +92,10 @@ async function CaseLoader({ params }: { params: Promise<{ id: string }> }) {
 
   const assessment = assessCase(toCaseFacts(row), todayInPakistan());
 
-  // The view follows who you are to THIS case: the person who filed it sees the family view,
-  // even on an account that happens to be a lawyer's.
-  if (profile?.role === "lawyer" && row.created_by !== auth.user.id) {
+  // Lawyers always see LawyerView when opening from the dashboard (?view=lawyer),
+  // or for any case filed by someone else. If a lawyer visits a case they filed
+  // themselves directly from the family flow, they still see FamilyView.
+  if (profile?.role === "lawyer" && (row.created_by !== auth.user.id || view === "lawyer")) {
     return (
       <LawyerView
         row={row}

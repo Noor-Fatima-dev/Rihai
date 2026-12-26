@@ -43,17 +43,55 @@ function lineFor(target: Element): HTMLElement | null {
 }
 
 /** What to say: the visible text, without the decoration (required stars, icons, arrows). */
-function spokenText(el: HTMLElement): string {
-  return el.innerText
+function stripDecorations(s: string): string {
+  return s
     .replace(/[\u{1F300}-\u{1FAFF}\u2190-\u21FF\u25A0-\u25FF\u2600-\u27BF]/gu, " ")
-    .replace(/\s\*(?=\s|$)/g, "")
+    .replace(/\s*\*(?=\s|$)/g, "")
     .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 700);
+    .trim();
 }
 
-const normalise = (s: string) => s.replace(/\s+/g, " ").trim();
+function spokenText(el: HTMLElement): string {
+  return stripDecorations(el.innerText).slice(0, 700);
+}
+
+const normalise = (s: string) => stripDecorations(s);
 const hasArabicScript = (s: string) => /[\u0600-\u06FF]/.test(s);
+
+// Shared across mounts so turning audio mode off and on does not re-fetch the index.
+let clipMapPromise: Promise<Map<string, string>> | null = null;
+
+function loadUrduClips(): Promise<Map<string, string>> {
+  if (clipMapPromise) return clipMapPromise;
+  clipMapPromise = (async () => {
+    const map = new Map<string, string>();
+    const addEntry = (key: string, file: string) => {
+      const text = STRINGS.ur[key as Key];
+      if (text) map.set(normalise(text), `/audio/ur/${file}`);
+    };
+    try {
+      const res = await fetch("/audio/ur/index.json");
+      if (res.ok) {
+        const index = (await res.json()) as Record<string, string>;
+        for (const [key, file] of Object.entries(index)) addEntry(key, file);
+        return map;
+      }
+    } catch {
+      // Fall through to legacy manifest.json below.
+    }
+    try {
+      const res = await fetch("/audio/ur/manifest.json");
+      if (res.ok) {
+        const manifest = (await res.json()) as Record<string, string>;
+        for (const key of Object.keys(manifest)) addEntry(key, `${key.replaceAll(":", "_")}.wav`);
+      }
+    } catch {
+      // No pre-recorded clips available; device voice fallback will be used.
+    }
+    return map;
+  })();
+  return clipMapPromise;
+}
 
 /**
  * A voice for the language. Browsers often load their voice list a moment
@@ -88,21 +126,11 @@ export function AudioModeRoot() {
   const on = useAudioOn();
   const t = useT();
   const [notice, setNotice] = useState<string | null>(null);
-  const clips = useRef<Map<string, string>>(new Map()); // exact Urdu text -> recording
   const stopCurrent = useRef<(() => void) | null>(null);
 
-  // Which Urdu lines have a recording, from the manifest written by `npm run audio`.
+  // Warm the clip index as soon as audio mode is turned on.
   useEffect(() => {
-    if (!on || clips.current.size > 0) return;
-    fetch("/audio/ur/manifest.json")
-      .then((r) => (r.ok ? r.json() : {}))
-      .then((manifest: Record<string, string>) => {
-        for (const key of Object.keys(manifest)) {
-          const text = STRINGS.ur[key as Key];
-          if (text) clips.current.set(normalise(text), `/audio/ur/${key.replaceAll(":", "_")}.wav`);
-        }
-      })
-      .catch(() => {});
+    if (on) void loadUrduClips();
   }, [on]);
 
   const speak = useCallback(
@@ -124,7 +152,9 @@ export function AudioModeRoot() {
       stopCurrent.current = stop;
       setNotice(null);
 
-      const clip = clips.current.get(normalise(text));
+      const clips = await loadUrduClips();
+      if (stopCurrent.current !== stop) return done();
+      const clip = clips.get(normalise(text));
       if (clip) {
         const ok = await new Promise<boolean>((resolve) => {
           audio = new Audio(clip);
@@ -172,7 +202,7 @@ export function AudioModeRoot() {
   if (!on) return null;
   return (
     <div data-audio-ui className="border-b border-sky-200 bg-sky-50 px-4 py-2 text-sm">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
+      <div className="mx-auto flex w-full max-w-full flex-wrap items-center justify-between gap-2 sm:px-2 lg:max-w-[80vw]">
         <p role="status">
           <span aria-hidden>🔊 </span>
           {notice ?? t("audio.banner")}

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import localFont from "next/font/local";
@@ -5,6 +6,7 @@ import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import { AudioModeRoot, AudioToggle } from "@/app/components/AudioMode";
 import { DirSync, LangToggle, T } from "@/app/components/I18n";
+import SiteFooter from "@/app/components/SiteFooter";
 import "./globals.css";
 
 // Fonts are served from our own files, so the app looks the same offline or
@@ -43,15 +45,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
-        <header className="border-b border-line bg-white/70 backdrop-blur">
-          <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-3">
+        <header className="sticky top-0 z-30 border-b border-line/70 bg-white/80 backdrop-blur-xl">
+          <div className="mx-auto flex w-full max-w-full items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-6 sm:py-3 lg:max-w-[80vw]">
             <Link href="/" className="flex shrink-0 items-baseline gap-2">
-              <span className="text-xl font-bold text-brand">Rihai</span>
-              <span lang="ur" className="text-lg text-muted">رہائی</span>
+              <span className="text-xl font-bold tracking-tight text-brand">Rihai</span>
+              <span lang="ur" className="text-base text-muted sm:text-lg">رہائی</span>
             </Link>
-            <nav className="flex items-center gap-3 whitespace-nowrap text-sm font-medium sm:gap-4">
-              <Link href="/case/new" className="text-brand hover:underline"><T k="nav.submit" /></Link>
-              <Link href="/track" className="text-muted hover:text-brand"><T k="nav.myCase" /></Link>
+            <nav className="flex items-center gap-2 whitespace-nowrap text-sm font-medium sm:gap-3">
+              <Link href="/case/new" className="hidden text-brand hover:underline sm:inline"><T k="nav.submit" /></Link>
+              <Link href="/track" className="hidden text-muted hover:text-brand sm:inline"><T k="nav.myCase" /></Link>
               <Link href="/lawyer" className="hidden text-muted hover:text-brand sm:inline"><T k="nav.lawyers" /></Link>
               <LangToggle />
               <AudioToggle />
@@ -60,14 +62,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </header>
         <AudioModeRoot />
         <div id="main" className="flex flex-1 flex-col">{children}</div>
-        <footer className="border-t border-line px-4 py-4 text-center text-xs text-muted">
-          <T k="footer.note" />{" "}
-          <Link href="/how-it-works" className="font-medium text-brand underline"><T k="footer.link" /></Link>
-          <span className="sm:hidden">
-            {" · "}
-            <Link href="/lawyer" className="font-medium text-brand underline"><T k="nav.lawyers" /></Link>
-          </span>
-        </footer>
+        <Suspense fallback={null}>
+          <SiteFooter />
+        </Suspense>
       </body>
     </html>
   );

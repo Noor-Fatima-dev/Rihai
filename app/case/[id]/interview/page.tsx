@@ -7,6 +7,7 @@ import { assessCase } from "@/lib/assessment/index.ts";
 import { toCaseFacts, todayInPakistan, type CaseRow } from "@/lib/cases.ts";
 import { askableQuestions } from "@/lib/interview.ts";
 import { Page } from "@/app/components/ui";
+import Loader from "@/app/components/Loader";
 import { Steps } from "@/app/components/Steps";
 import { T } from "@/app/components/I18n";
 import InterviewClient from "./InterviewClient";
@@ -20,13 +21,7 @@ export default function InterviewPage({ params }: PageProps<"/case/[id]/intervie
       <h1 className="text-2xl font-bold">
         <T k="iv.title" />
       </h1>
-      <Suspense
-        fallback={
-          <p className="mt-4 text-muted">
-            <T k="common.loading" />
-          </p>
-        }
-      >
+      <Suspense fallback={<Loader />}>
         <Interview params={params} />
       </Suspense>
     </Page>
