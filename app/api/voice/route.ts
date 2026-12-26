@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
-import { generateJson } from "@/lib/gemini";
+import { generateJson, voiceModels } from "@/lib/gemini";
 import { todayInPakistan } from "@/lib/cases";
 import { voiceLimited } from "@/lib/voice-limit";
 import {
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
       schema: VOICE_SCHEMA,
       mimeType: "audio/wav",
       base64: bytes.toString("base64"),
-      model: process.env.GEMINI_VOICE_MODEL || "gemini-3.5-flash-lite",
+      models: voiceModels(),
       thinkingLevel: null,
     });
     const reply = parseVoiceReply(text);

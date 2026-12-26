@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
-import { generateJson, geminiModel } from "@/lib/gemini";
+import { generateJsonDetailed } from "@/lib/gemini";
 import {
   EXTRACTION_PROMPT,
   PROMPT_VERSION,
@@ -91,8 +91,8 @@ export async function POST(request: Request) {
     // Two independent readings, in parallel.
     const settled = await Promise.allSettled(
       PASS_TEMPERATURES.map(async (temperature) => {
-        const text = await generateJson({ prompt: EXTRACTION_PROMPT, schema: RESPONSE_SCHEMA, mimeType, base64, temperature });
-        return parseReading(text, theCase.person_name);
+        const out = await generateJsonDetailed({ prompt: EXTRACTION_PROMPT, schema: RESPONSE_SCHEMA, mimeType, base64, temperature });
+        return { ...parseReading(out.text, theCase.person_name), model: out.model };
       }),
     );
     const ok = settled.flatMap((s) => (s.status === "fulfilled" ? [s.value] : []));
@@ -108,7 +108,7 @@ export async function POST(request: Request) {
       version: 2,
       ...merged,
       trace: {
-        model: geminiModel(),
+        model: [...new Set(ok.map((o) => o.model))].join(" + "),
         promptVersion: PROMPT_VERSION,
         passesRequested: PASS_TEMPERATURES.length,
         passesSucceeded: ok.length,
